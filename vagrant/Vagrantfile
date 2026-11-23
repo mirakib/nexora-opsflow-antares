@@ -1,0 +1,32 @@
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+
+Vagrant.configure("2") do |config|
+  # Base OS: Ubuntu 22.04 LTS
+  config.vm.box = "ubuntu/jammy64"
+  config.vm.box_check_update = false
+
+  # Hostname & Boot Timeout
+  config.vm.hostname = "opsflow-dev"
+  config.vm.boot_timeout = 600
+
+  # Synced Folders:
+  # /vagrant -> vagrant/ directory | /workspace -> full repository root
+  config.vm.synced_folder ".", "/vagrant", disabled: false
+  config.vm.synced_folder "..", "/workspace", disabled: false
+
+  # Host-Only Private Network (exposes all VM ports directly to Windows at 192.168.56.50)
+  config.vm.network "private_network", ip: "192.168.56.50"
+
+  # VirtualBox Provider Sizing (Section 3.2: 4 vCPU, 8 GB RAM)
+  config.vm.provider "virtualbox" do |vb|
+    vb.name = "nexora-antares-dev"
+    vb.cpus = 4
+    vb.memory = 8192
+    vb.gui = false
+    vb.customize ["modifyvm", :id, "--natdnshostresolver1", "on"]
+  end
+
+  # Automated Idempotent Provisioning (resolved relative to this Vagrantfile)
+  config.vm.provision "shell", path: "provision.sh"
+end
