@@ -114,12 +114,14 @@ kubectl -n opsflow-dev get svc     # frontend NodePort 80:30080, backend/MySQL C
 sudo reboot   # then: time until node Ready + all pods Running
 ```
 
-**Measured resource use (to fill in):**
+**Measured resource use** (DEV measured Tue 24 Nov 2026, K3s v1.37.2+k3s1; PROD is filled in on Day 3):
 
 | Environment | Machine size | RAM used by K3s idle | RAM with OpsFlow running | CPU idle | Node Ready after reboot (s) |
 |---|---|---|---|---|---|
-| DEV VM | 4 vCPU / 8 GB (TBC) | TBD | TBD | TBD | TBD |
+| DEV VM | 4 vCPU / 7937 MiB (8 GB) | Host `free -m` used 1352 MiB, of which Jenkins 458 MiB, so about 894 MiB for OS + K3s. kube-system pods 60 MiB (08:07 UTC) | Host used 1995 MiB (+643 MiB). OpsFlow pods 514 MiB: MySQL 437, backend 2 × 35, frontend 2 × 4 (11:13 UTC) | Node 336m (8 %) before OpsFlow; 205m (5 %) with OpsFlow idle | 75 s from boot until all 5 OpsFlow pods Ready, no manual step (11:47:42 to 11:48:57 UTC) |
 | PROD EC2 | `<instance type>` | TBD | TBD | TBD | TBD |
+
+Reading the numbers: with K3s, Jenkins and the full OpsFlow stack running, 5635 MiB of 7937 MiB is still available. That supports the footprint argument (R1, §3 point 2). MySQL is the largest workload (437 MiB of its 1 GiB limit).
 
 **Optional comparison (if time allows on Day 2):** install Kind in a throw-away VM and record the same `free -m` and `docker stats` numbers, so the footprint claim is backed by our own data.
 
@@ -129,6 +131,7 @@ sudo reboot   # then: time until node Ready + all pods Running
 |---|---|---|
 | 23 Nov 2026 | Draft: K3s chosen for DEV and PROD | #656649 |
 | 24 Nov 2026 | Entry point changed from `LoadBalancer` (ServiceLB, port 80) to `NodePort` 30080; Day 2 provisioning status recorded | D2-02.4 / D2-02.6 |
+| 24 Nov 2026 | DEV resource use measured (idle and with OpsFlow running) and reboot time recorded | #656583 |
 
 ---
 *Draft by Team Antares, 23 Nov 2026. Revised 24 Nov 2026. Final version due Day 3.*
