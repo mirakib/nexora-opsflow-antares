@@ -10,3 +10,7 @@ frontend/.env
 coverage/
 *.sql.gz
 *.dump
+.vagrant/
+*.log
+.env
+*.tfstate*
