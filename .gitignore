@@ -11,6 +11,12 @@ coverage/
 *.sql.gz
 *.dump
 .vagrant/
-*.log
-.env
 *.tfstate*
+.env.*
+!.env.example
+*kubeconfig*
+k3s.yaml
+*.pem
+*.key
+id_ed25519*
+id_rsa*
