@@ -1,0 +1,7 @@
+# D2-02.1 - Namespace for all OpsFlow DEV workloads.
+# Every object in this namespace carries the standard labels app, team, env (Handbook Appendix A).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: opsflow-dev
+  labels: { app: opsflow, team: antares, env: dev }
