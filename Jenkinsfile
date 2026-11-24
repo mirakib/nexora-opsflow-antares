@@ -49,7 +49,7 @@ pipeline {
       steps {
         sh '''
           docker build --pull \
-            -t opsflow-frontend:${IMAGE_TAG} \
+            -t opsflow-antares-frontend:${IMAGE_TAG} \
             ./frontend
         '''
       }
@@ -59,7 +59,7 @@ pipeline {
       steps {
         sh '''
           docker build --pull \
-            -t opsflow-backend:${IMAGE_TAG} \
+            -t opsflow-antares-backend:${IMAGE_TAG} \
             ./backend
         '''
       }
