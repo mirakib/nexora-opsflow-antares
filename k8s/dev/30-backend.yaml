@@ -14,13 +14,15 @@ spec:
     metadata:
       labels: { app: opsflow-backend, team: antares, env: dev }
     spec:
+      imagePullSecrets:
+        - name: ecr-pull                   # short-lived ECR token, refreshed by the pipeline (D3-02)
       securityContext:
         runAsNonRoot: true                 # image declares USER 1000 (backend/Dockerfile)
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: backend
           image: __BACKEND_IMAGE__
-          imagePullPolicy: IfNotPresent    # image exists only in the local K3s store until Day 3 (ECR)
+          imagePullPolicy: IfNotPresent    # pipeline deploys by digest from ECR; manual deploys may use local images
           ports:
             - { name: http, containerPort: 8080 }
           envFrom:

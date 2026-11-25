@@ -6,6 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 NS=opsflow-dev
+ROLLOUT_TIMEOUT="${ROLLOUT_TIMEOUT:-300s}"   # Jenkins raises it: the first pull of a new image from ECR is slow
 
 # 1. Resolve image names (env var > images.env). The file is read as plain text, never executed;
 #    tr strips Windows CR characters.
@@ -44,11 +45,11 @@ done
 # 5. Wait until everything is up
 if kubectl -n "$NS" get statefulset opsflow-mysql >/dev/null 2>&1; then
   kubectl -n "$NS" rollout status statefulset/opsflow-mysql --timeout=300s
-  kubectl -n "$NS" rollout status deployment/opsflow-backend --timeout=180s
+  kubectl -n "$NS" rollout status deployment/opsflow-backend --timeout="$ROLLOUT_TIMEOUT"
 else
   echo "WARNING: MySQL (D2-03) is not deployed yet - backend pods stay 0/1 (not Ready) until it is."
 fi
 if kubectl -n "$NS" get deployment opsflow-frontend >/dev/null 2>&1; then
-  kubectl -n "$NS" rollout status deployment/opsflow-frontend --timeout=120s
+  kubectl -n "$NS" rollout status deployment/opsflow-frontend --timeout="$ROLLOUT_TIMEOUT"
 fi
 kubectl -n "$NS" get pods -o wide
