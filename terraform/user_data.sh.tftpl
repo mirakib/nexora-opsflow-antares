@@ -8,7 +8,8 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
 apt-get install -y curl jq unzip
 
-# 1. Restricted user for the Jenkins SSH tunnel (used on Day 4, DR-3):
+%{ if jenkins_tunnel_public_key != "" ~}
+# 1. Restricted user for the Jenkins SSH tunnel (Day 4, DR-3):
 #    no shell, and it may ONLY forward to the local Kubernetes API (127.0.0.1:6443)
 useradd -m -s /usr/sbin/nologin jenkins-tunnel || true
 install -d -m 700 -o jenkins-tunnel -g jenkins-tunnel /home/jenkins-tunnel/.ssh
@@ -16,6 +17,7 @@ echo 'restrict,port-forwarding,permitopen="127.0.0.1:6443" ${jenkins_tunnel_publ
   > /home/jenkins-tunnel/.ssh/authorized_keys
 chown jenkins-tunnel:jenkins-tunnel /home/jenkins-tunnel/.ssh/authorized_keys
 chmod 600 /home/jenkins-tunnel/.ssh/authorized_keys
+%{ endif ~}
 
 # 2. ECR credential provider: K3s gets ECR login tokens from the IAM ROLE, so no keys on disk (D3-05.3)
 install -d /var/lib/rancher/credentialprovider/bin
@@ -37,6 +39,7 @@ EOF
 curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="${k3s_version}" \
   INSTALL_K3S_EXEC="--disable traefik --write-kubeconfig-mode 600 --node-name nexora-antares-prod" sh -
 until k3s kubectl get nodes 2>/dev/null | grep -q ' Ready'; do sleep 5; done
+systemctl is-enabled k3s     # recorded in the bootstrap log: K3s starts on every boot (D3-04.3)
 
 # 4. CloudWatch agent - ships the backend pod logs to the log group (used on Day 4, D4-03.2)
 curl -fsSL -o /tmp/cwagent.deb https://amazoncloudwatch-agent.s3.amazonaws.com/ubuntu/amd64/latest/amazon-cloudwatch-agent.deb

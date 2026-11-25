@@ -1,7 +1,7 @@
 # D3-04.1 - One Ubuntu 22.04 x86 server: same OS and CPU architecture as DEV (Handbook 3.8)
 data "aws_ami" "ubuntu" {
   most_recent = true
-  owners      = ["099720109477"]   # Canonical, the publisher of Ubuntu
+  owners      = ["099720109477"] # Canonical, the publisher of Ubuntu
   filter {
     name   = "name"
     values = ["ubuntu/images/hvm-ssd*/ubuntu-jammy-22.04-amd64-server-*"]
@@ -23,21 +23,22 @@ resource "aws_instance" "prod" {
 
   root_block_device {
     volume_type = "gp3"
-    volume_size = var.root_volume_gb   # MySQL data (K3s local-path) will live on this EBS volume
+    volume_size = var.root_volume_gb # MySQL data (K3s local-path) will live on this EBS volume
     encrypted   = true
   }
 
   metadata_options {
-    http_tokens                 = "required"   # IMDSv2 only (safer instance metadata)
+    http_tokens                 = "required" # IMDSv2 only (safer instance metadata)
     http_put_response_hop_limit = 2
   }
 
-  user_data = templatefile("${path.module}/user_data.sh.tftpl", {
+  # replace(): the repository is checked out on Windows; the script must reach Linux with LF endings
+  user_data = replace(templatefile("${path.module}/user_data.sh.tftpl", {
     k3s_version               = var.k3s_version
     ecr_cp_version            = var.ecr_credential_provider_version
     jenkins_tunnel_public_key = var.jenkins_tunnel_public_key
     log_group                 = aws_cloudwatch_log_group.backend.name
-  })
+  }), "\r\n", "\n")
 
   # Never replace the PROD server (and its data) just because a newer AMI or script exists
   lifecycle {
