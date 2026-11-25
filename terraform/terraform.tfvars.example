@@ -1,0 +1,16 @@
+# Copy to terraform.tfvars (git-ignored) and fill in from the Team Access Sheet / AWS Usage Guidelines.
+region             = "REPLACE_REGION"
+vpc_cidr           = "REPLACE_TEAM_CIDR"
+public_subnet_cidr = "REPLACE_SUBNET_CIDR"
+availability_zone  = "REPLACE_AZ"
+approved_cidrs     = ["REPLACE_APPROVED_RANGE"] # never 0.0.0.0/0 (validation refuses it)
+required_tags = {
+  Team        = "antares"
+  Environment = "prod"
+  Project     = "nexora-opsflow"
+  # every tag the AWS Usage Guidelines require, with the exact key names
+}
+instance_type             = "t3.medium"
+root_volume_gb            = 30
+admin_public_key          = "ssh-ed25519 AAAA... antares-prod-admin"
+jenkins_tunnel_public_key = "" # Day 4: ssh-ed25519 AAAA... jenkins-prod-tunnel

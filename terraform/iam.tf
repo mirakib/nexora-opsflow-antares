@@ -17,7 +17,7 @@ resource "aws_iam_role" "prod_instance" {
 data "aws_iam_policy_document" "prod_instance" {
   statement {
     sid       = "EcrLogin"
-    actions   = ["ecr:GetAuthorizationToken"]   # AWS does not allow scoping this one to a repository
+    actions   = ["ecr:GetAuthorizationToken"] # AWS does not allow scoping this one to a repository
     resources = ["*"]
   }
   statement {
