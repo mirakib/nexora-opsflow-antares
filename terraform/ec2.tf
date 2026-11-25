@@ -21,10 +21,17 @@ resource "aws_instance" "prod" {
   iam_instance_profile   = aws_iam_instance_profile.prod.name
   key_name               = aws_key_pair.admin.key_name
 
+  # Standard CPU credits: unlimited mode can add charges (Guidelines 4.3)
+  credit_specification {
+    cpu_credits = "standard"
+  }
+
   root_block_device {
-    volume_type = "gp3"
-    volume_size = var.root_volume_gb # MySQL data (K3s local-path) will live on this EBS volume
-    encrypted   = true
+    volume_type           = "gp3"
+    volume_size           = var.root_volume_gb # MySQL data (K3s local-path) will live on this EBS volume; max 50 GiB
+    encrypted             = true
+    delete_on_termination = true # terraform destroy leaves no orphan volume (Guidelines 4.4)
+    tags                  = merge(local.required_tags, { Name = "${local.prefix}-root-volume" })
   }
 
   metadata_options {
