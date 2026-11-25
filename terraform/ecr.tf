@@ -1,8 +1,8 @@
 # D3-05.1 - Private image repositories named per Appendix A, with a lifecycle policy
 resource "aws_ecr_repository" "frontend" {
   name                 = "opsflow-${var.team}-frontend"
-  image_tag_mutability = "MUTABLE"   # we deploy by digest, so tags are labels for humans (DR-2)
-  force_delete         = true        # allows `terraform destroy` during clean-up (Handbook 5.5)
+  image_tag_mutability = "MUTABLE" # we deploy by digest, so tags are labels for humans (DR-2)
+  force_delete         = true      # allows `terraform destroy` during clean-up (Handbook 5.5)
 }
 
 resource "aws_ecr_repository" "backend" {
