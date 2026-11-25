@@ -1,6 +1,6 @@
 # Log group for the backend pod logs (shipped by the CloudWatch agent from user_data) - D4-03.2
 resource "aws_cloudwatch_log_group" "backend" {
-  name              = "/nexora/${var.team}/prod/backend"
+  name              = "/nexora/${var.team}/backend" # Guidelines 5.1: /nexora/<team>/<source>, retention 1-3 days
   retention_in_days = var.log_retention_days
 }
 

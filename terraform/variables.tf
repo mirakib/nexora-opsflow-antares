@@ -1,10 +1,25 @@
 # D3-03.1 - Inputs. Real values live in terraform.tfvars (NOT in Git).
-variable "region" {
+variable "region" { # T02 Antares: us-east-1 (Guidelines 3.1)
   type = string
 }
-variable "team" {
+variable "aws_profile" { # AWS CLI profile holding the engineer's own key (Guidelines 2.2)
+  type    = string
+  default = "nexora"
+}
+variable "team" { # lower-case team name used in resource names and the TeamName tag
   type    = string
   default = "antares"
+}
+variable "team_tag" { # value of the enforced Team tag (Guidelines 5.2)
+  type    = string
+  default = "t02-antares"
+}
+variable "owner" { # Owner tag: engineer responsible for the resources (Guidelines 5.2)
+  type = string
+}
+variable "permissions_boundary_name" { # required on every IAM role and user (Guidelines 5.3)
+  type    = string
+  default = "BJIT-ACADEMY-YSD6-DEVOPS-CLOUD-TEAM-BOUNDARY"
 }
 variable "vpc_cidr" { # Team Access Sheet
   type = string
@@ -21,9 +36,6 @@ variable "approved_cidrs" { # Team Access Sheet - the ONLY sources allowed in
     condition     = length(var.approved_cidrs) > 0 && !contains(var.approved_cidrs, "0.0.0.0/0")
     error_message = "approved_cidrs must be set and must not contain 0.0.0.0/0 (Handbook 5.3)."
   }
-}
-variable "required_tags" { # AWS Usage Guidelines
-  type = map(string)
 }
 variable "instance_type" {
   type    = string
@@ -55,4 +67,13 @@ variable "log_retention_days" { # short retention for the Day 4 log group
 
 locals {
   prefix = "nexora-${var.team}-prod" # Appendix A: nexora-<team>-prod-<resource>
+
+  # Required tags on every resource (Guidelines 5.2, 6.2)
+  required_tags = {
+    Team        = var.team_tag
+    Project     = "nexora-opsflow"
+    Environment = "prod"
+    Owner       = var.owner
+    ManagedBy   = "terraform"
+  }
 }
