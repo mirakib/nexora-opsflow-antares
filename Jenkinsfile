@@ -3,6 +3,9 @@
 // Jenkins Credentials used (stored encrypted in Jenkins, never in Git):
 //   - github-deploy-key : SSH private key (read-only GitHub deploy key)
 //   - aws-jenkins       : Username (AWS_ACCESS_KEY_ID) + Password (AWS_SECRET_ACCESS_KEY)
+//                         of the Terraform-managed CI user nexora-antares-ci (ECR push/pull on our 2 repos only)
+// The ECR registry (<account-id>.dkr.ecr.<region>.amazonaws.com) is resolved at run time from that
+// credential, so the AWS account ID is never written into Git.
 
 def withAws(Closure body) {
   withCredentials([usernamePassword(
@@ -24,14 +27,13 @@ pipeline {
   }
 
   environment {
-    // Replace these 4 placeholders with your Team Access Sheet & pinned Trivy release values
-    AWS_REGION    = 'REPLACE_AWS_REGION'
-    ECR_REGISTRY  = 'REPLACE_12_DIGIT_ACCOUNT_ID.dkr.ecr.REPLACE_AWS_REGION.amazonaws.com'
-    TRIVY_IMAGE   = 'aquasec/trivy:REPLACE_TRIVY_VERSION'
+    AWS_REGION      = 'us-east-1'              // T02 Antares region (AWS Usage Guidelines 3.1)
+    TRIVY_IMAGE     = 'aquasec/trivy:0.76.2'   // pinned Trivy release (DR-2)
 
-    BE_REPO       = 'opsflow-antares-backend'
-    FE_REPO       = 'opsflow-antares-frontend'
-    DEV_URL       = 'http://192.168.56.50:30080'
+    BE_REPO         = 'opsflow-antares-backend'
+    FE_REPO         = 'opsflow-antares-frontend'
+    DEV_URL         = 'http://192.168.56.50:30080'
+    ROLLOUT_TIMEOUT = '2400s'                  // first pull of a new image from ECR over the office link (~100 kB/s) is slow
   }
 
   stages {
@@ -40,6 +42,14 @@ pipeline {
         checkout scm
         script {
           env.GIT_SHORT = sh(script: 'git rev-parse --short=7 HEAD', returnStdout: true).trim()
+          if (env.BRANCH_NAME == 'main') {
+            // Registry = <account-id>.dkr.ecr.<region>.amazonaws.com, read from the CI user's own identity
+            withAws {
+              def account = sh(script: 'aws sts get-caller-identity --query Account --output text',
+                               returnStdout: true).trim()
+              env.ECR_REGISTRY = "${account}.dkr.ecr.${env.AWS_REGION}.amazonaws.com"
+            }
+          }
         }
         echo "Checked out commit ${env.GIT_SHORT} on branch ${env.BRANCH_NAME}"
       }
@@ -96,6 +106,7 @@ pipeline {
               -v /var/run/docker.sock:/var/run/docker.sock \
               -v trivy-cache:/root/.cache \
               "$TRIVY_IMAGE" image \
+              --timeout 30m \
               --scanners vuln \
               --severity HIGH,CRITICAL \
               --format table \
@@ -107,6 +118,7 @@ pipeline {
               -v trivy-cache:/root/.cache \
               -v "$WORKSPACE/.trivyignore:/.trivyignore:ro" \
               "$TRIVY_IMAGE" image \
+              --timeout 30m \
               --scanners vuln \
               --severity CRITICAL \
               --ignore-unfixed \
@@ -155,7 +167,8 @@ pipeline {
       }
     }
 
-    // Deploy exact ECR digest to DEV K3s (requires k8s/dev manifests + scripts/verify-env.sh)
+    // Task #657081: deploy the exact ECR digest just pushed to DEV K3s. The short-lived ECR token
+    // (12 h) is refreshed into the ecr-pull secret on every run; the manifests reference it.
     stage('Deploy DEV') {
       when { branch 'main' }
       steps {
@@ -180,6 +193,8 @@ pipeline {
       }
     }
 
+    // Task #657082: rollout, readiness, running digest, health endpoint and functional smoke test.
+    // Any failed check exits non-zero and fails the pipeline.
     stage('Verify DEV') {
       when { branch 'main' }
       steps {

@@ -14,6 +14,8 @@ spec:
     metadata:
       labels: { app: opsflow-frontend, team: antares, env: dev }
     spec:
+      imagePullSecrets:
+        - name: ecr-pull                   # short-lived ECR token, refreshed by the pipeline (D3-02)
       securityContext:
         runAsNonRoot: true                 # image declares USER 101 (nginx-unprivileged)
         seccompProfile: { type: RuntimeDefault }
