@@ -95,7 +95,7 @@ chmod 600 /etc/jenkins/admin.env
 if [ -f "${REPO}/jenkins/plugins.txt" ]; then
   PM=/opt/jenkins-plugin-manager.jar
   [ -f "$PM" ] || curl -fsSL -o "$PM" \
-https://github.com/jenkinsci/plugin-installation-manager-tool/releases/latest/download/jenkins-plugin-manager.jar
+https://github.com/jenkinsci/plugin-installation-manager-tool/releases/download/2.16.0/jenkins-plugin-manager-2.16.0.jar
   java -jar "$PM" --war /usr/share/java/jenkins.war \
     --plugin-download-directory /var/lib/jenkins/plugins \
     --plugin-file "${REPO}/jenkins/plugins.txt"
