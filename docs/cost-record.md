@@ -1,0 +1,30 @@
+# AWS cost record — Team Antares (T02)
+
+Budget: **$10 for the whole engagement** (Tue 24 Nov 14:00 to clean-up by Tue 1 Dec 12:00), region `us-east-1`.
+Template: AWS Usage Guidelines, Appendix B. Updated every working day (Guidelines §7.4).
+
+Prices are on-demand Linux prices for us-east-1 from the AWS Usage Guidelines §7.2 (checked against the AWS pricing pages on 25 Nov 2026).
+Until Billing shows data for the `Team = t02-antares` tag (it can lag up to 24 hours), spend is **estimated** from what is running × hourly price.
+
+## Running resources
+
+| Resource | Type / size | Price | Since (UTC) | Notes |
+|---|---|---|---|---|
+| EC2 instance `nexora-antares-prod-k3s` | t3.medium (2 vCPU, 4 GiB), standard CPU credits | $0.0416 / hour | 25 Nov 11:33 | Sizing in DR-1 §5 |
+| EBS volume (root) | gp3, 30 GB, encrypted | $0.08 / GB-month = about $0.0033 / hour | 25 Nov 11:33 | Charged also while the instance is stopped |
+| Elastic IP | 1 public IPv4 | $0.005 / hour | 25 Nov 11:33 | Charged while it exists; released at clean-up |
+| ECR | 2 repositories, lifecycle policy (untagged > 1 day expire, keep 20) | $0.10 / GB-month | 25 Nov 11:33 | Cents |
+| CloudWatch | 1 log group (3-day retention), 2 alarms | $0.10 / alarm-month; logs about $0.50 / GB ingested | 25 Nov 11:33 | Cents; no logs shipped until Day 4 |
+| VPC, subnet, IGW, route table, security group, IAM | — | free | 25 Nov 11:33 | — |
+
+**Running cost ≈ $0.050 / hour ≈ $1.20 / day** while the instance runs; ≈ $0.008 / hour while it is stopped (EBS + EIP).
+
+## Daily log
+
+| Date | Spend to date | Forecast to 1 Dec | Changes and actions | By |
+|---|---|---|---|---|
+| Wed 25 Nov | ≈ $0.03 (estimate: about 0.5 h of the resources above; Billing data not yet available) | ≈ $7.30 if running non-stop until Tue 1 Dec 12:00 (≈ 146 h × $0.05); ≈ $5.50 if stopped over the weekend after the freeze | PROD created by Terraform at 11:33 UTC (21 resources). Reboot test done. Decision: stop the instance overnight only if the runbook brings it back by itself (reboot test: 54 s). | Sujoy |
+| Thu 26 Nov | | | | |
+| Fri 27 Nov | | | | |
+| Mon 30 Nov | | | | |
+| Tue 1 Dec (final) | | | Final spend after clean-up; confirm a Team-tag search shows nothing left | |
