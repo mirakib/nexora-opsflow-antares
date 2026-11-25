@@ -1,0 +1,10 @@
+# D3-03.1 - Pin tool versions so every engineer gets the same behaviour
+terraform {
+  required_version = ">= 1.6"
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = ">= 5.0, < 7.0"
+    }
+  }
+}
