@@ -20,3 +20,10 @@ k3s.yaml
 *.key
 id_ed25519*
 id_rsa*
+
+# Terraform (Day 3)
+.terraform/
+*.tfvars
+!*.tfvars.example
+tfplan
+crash.log

@@ -1,0 +1,56 @@
+#!/bin/bash
+# D3-04.2 - Automatic installation of the PROD node. AWS runs this ONCE, on the first boot.
+# Afterwards K3s and the CloudWatch agent start by themselves on every boot (systemd).
+# Log file on the server: /var/log/opsflow-bootstrap.log
+set -euxo pipefail
+exec >> /var/log/opsflow-bootstrap.log 2>&1
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y curl jq unzip
+
+# 1. Restricted user for the Jenkins SSH tunnel (used on Day 4, DR-3):
+#    no shell, and it may ONLY forward to the local Kubernetes API (127.0.0.1:6443)
+useradd -m -s /usr/sbin/nologin jenkins-tunnel || true
+install -d -m 700 -o jenkins-tunnel -g jenkins-tunnel /home/jenkins-tunnel/.ssh
+echo 'restrict,port-forwarding,permitopen="127.0.0.1:6443" ${jenkins_tunnel_public_key}' \
+  > /home/jenkins-tunnel/.ssh/authorized_keys
+chown jenkins-tunnel:jenkins-tunnel /home/jenkins-tunnel/.ssh/authorized_keys
+chmod 600 /home/jenkins-tunnel/.ssh/authorized_keys
+
+# 2. ECR credential provider: K3s gets ECR login tokens from the IAM ROLE, so no keys on disk (D3-05.3)
+install -d /var/lib/rancher/credentialprovider/bin
+curl -fsSL -o /var/lib/rancher/credentialprovider/bin/ecr-credential-provider \
+  "https://artifacts.k8s.io/binaries/cloud-provider-aws/${ecr_cp_version}/linux/amd64/ecr-credential-provider-linux-amd64"
+chmod 755 /var/lib/rancher/credentialprovider/bin/ecr-credential-provider
+cat > /var/lib/rancher/credentialprovider/config.yaml <<'EOF'
+apiVersion: kubelet.config.k8s.io/v1
+kind: CredentialProviderConfig
+providers:
+  - name: ecr-credential-provider
+    matchImages:
+      - "*.dkr.ecr.*.amazonaws.com"
+    defaultCacheDuration: "12h"
+    apiVersion: credentialprovider.kubelet.k8s.io/v1
+EOF
+
+# 3. K3s - same version as DEV; Traefik off; kubeconfig readable by root only (DR-1)
+curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="${k3s_version}" \
+  INSTALL_K3S_EXEC="--disable traefik --write-kubeconfig-mode 600 --node-name nexora-antares-prod" sh -
+until k3s kubectl get nodes 2>/dev/null | grep -q ' Ready'; do sleep 5; done
+
+# 4. CloudWatch agent - ships the backend pod logs to the log group (used on Day 4, D4-03.2)
+curl -fsSL -o /tmp/cwagent.deb https://amazoncloudwatch-agent.s3.amazonaws.com/ubuntu/amd64/latest/amazon-cloudwatch-agent.deb
+dpkg -i /tmp/cwagent.deb
+cat > /opt/aws/amazon-cloudwatch-agent/etc/opsflow.json <<'EOF'
+{
+  "agent": { "run_as_user": "root" },
+  "logs": { "logs_collected": { "files": { "collect_list": [
+    { "file_path": "/var/log/pods/opsflow-prod_opsflow-backend-*/backend/*.log",
+      "log_group_name": "${log_group}",
+      "log_stream_name": "{instance_id}-backend" }
+  ] } } }
+}
+EOF
+/opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -s \
+  -c file:/opt/aws/amazon-cloudwatch-agent/etc/opsflow.json
+echo "BOOTSTRAP DONE $(date -Is)"
