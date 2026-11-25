@@ -1,0 +1,46 @@
+# D2-04.1 - Jenkins configuration as code. No secret values in this file:
+# ${JENKINS_ADMIN_PASSWORD} is read at runtime from /etc/jenkins/admin.env (created by provision.sh).
+jenkins:
+  systemMessage: "Nexora OpsFlow - Team Antares - DEV VM"
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+unclassified:
+  location:
+    url: "http://192.168.56.50:8080/"
+jobs:
+  - script: |
+      multibranchPipelineJob('opsflow') {
+        displayName('OpsFlow pipeline (main + release tags)')
+        branchSources {
+          branchSource {
+            source {
+              git {
+                id('opsflow-git')
+                remote('git@github.com:mirakib/nexora-opsflow-antares.git')
+                credentialsId('github-deploy-key')
+                traits {
+                  gitBranchDiscovery()
+                  gitTagDiscovery()
+                }
+              }
+            }
+            buildStrategies {
+              buildRegularBranches()
+              buildTags {
+                atLeastDays('-1')
+                atMostDays('3')
+              }
+            }
+          }
+        }
+        triggers { periodicFolderTrigger { interval('2m') } }
+        orphanedItemStrategy { discardOldItems { numToKeep(20) } }
+      }
