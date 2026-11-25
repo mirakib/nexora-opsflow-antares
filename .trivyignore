@@ -1,0 +1,5 @@
+# Accepted vulnerabilities (DR-2). One CVE ID per line.
+
+# Every CVE listed here MUST have a corresponding row in docs/trivy-triage.md
+
+# with justification, owner, and review date.
