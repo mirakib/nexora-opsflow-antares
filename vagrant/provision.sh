@@ -19,7 +19,7 @@ fi
  
 # 2. Install base OS utilities
 apt-get update -y
-apt-get install -y curl ca-certificates gnupg jq apt-transport-https openssl
+apt-get install -y curl ca-certificates gnupg jq apt-transport-https openssl unzip
  
 # 3. Install single-node K3s (idempotent check)
 if ! command -v k3s >/dev/null 2>&1; then
@@ -53,6 +53,19 @@ if ! command -v docker >/dev/null 2>&1; then
 fi
 systemctl enable --now docker
 usermod -aG docker vagrant
+
+# 6a. Docker Compose plugin (monitoring platform, D4-04) and tools for the pipeline / Terraform (D3)
+apt-get install -y docker-compose-plugin
+if ! command -v aws >/dev/null 2>&1; then                       # AWS CLI v2 (ECR push, D3-05)
+  curl -fsSL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/awscliv2.zip
+  unzip -q -o /tmp/awscliv2.zip -d /tmp && /tmp/aws/install && rm -rf /tmp/aws /tmp/awscliv2.zip
+fi
+if ! command -v terraform >/dev/null 2>&1; then                 # Terraform (D3-03)
+  curl -fsSL https://apt.releases.hashicorp.com/gpg | gpg --dearmor -o /usr/share/keyrings/hashicorp.gpg
+  echo "deb [signed-by=/usr/share/keyrings/hashicorp.gpg] https://apt.releases.hashicorp.com $(. /etc/os-release && echo "$VERSION_CODENAME") main" \
+> /etc/apt/sources.list.d/hashicorp.list
+  apt-get update -y && apt-get install -y terraform
+fi
  
 # 7. Jenkins LTS in the DEV VM (Handbook 3.2, 3.4; WBS D2-04.1)
 #    Check the current signing-key file name on the official Jenkins Debian install page before merging.
@@ -103,7 +116,10 @@ CONF
 else
   echo "WARNING: ${REPO}/jenkins/casc.yaml not found - Jenkins starts with the setup wizard."
 fi
- 
+# 7e. Jenkins deploys to DEV (D3-02): kubeconfig readable only by the jenkins user
+install -d -o jenkins -g jenkins -m 700 /var/lib/jenkins/.kube
+install -o jenkins -g jenkins -m 600 /etc/rancher/k3s/k3s.yaml /var/lib/jenkins/.kube/config
+
 # Restart so the docker group membership and any new config take effect
 systemctl daemon-reload
 systemctl enable jenkins
