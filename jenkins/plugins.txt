@@ -1,0 +1,10 @@
+configuration-as-code
+job-dsl
+workflow-aggregator
+workflow-multibranch
+git
+ssh-credentials
+credentials-binding
+basic-branch-build-strategies
+timestamper
+pipeline-stage-view
