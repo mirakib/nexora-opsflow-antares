@@ -84,3 +84,9 @@ resource "aws_iam_user_policy" "jenkins" {
   user   = aws_iam_user.jenkins.name
   policy = data.aws_iam_policy_document.jenkins.json
 }
+
+# D3-05.2 - Access key for the CI user, created by Terraform (AWS Usage Guidelines 1.4, 2.3).
+# The secret lives only in the private local state and in the Jenkins credential store (ID aws-jenkins).
+resource "aws_iam_access_key" "ci" {
+  user = aws_iam_user.jenkins.name
+}
