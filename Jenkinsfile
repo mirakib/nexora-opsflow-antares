@@ -1,9 +1,11 @@
 // Nexora OpsFlow - Team Antares - Multibranch CI/CD Pipeline (Day 3)
-// Flow: Checkout -> Test -> Build (commit tag) -> Scan (Trivy gate) -> Push to ECR -> Deploy DEV -> Verify DEV
+// Flow: Checkout -> Test -> Build -> Scan -> Push to ECR -> Deploy DEV -> Verify DEV;  tags v1.0.x: Resolve -> Approval -> Promote -> Deploy PROD -> Verify PROD
 // Jenkins Credentials used (stored encrypted in Jenkins, never in Git):
 //   - github-deploy-key : SSH private key (read-only GitHub deploy key)
 //   - aws-jenkins       : Username (AWS_ACCESS_KEY_ID) + Password (AWS_SECRET_ACCESS_KEY)
 //                         of the Terraform-managed CI user nexora-antares-ci (ECR push/pull on our 2 repos only)
+//   - prod-tunnel-ssh   : SSH key of the restricted PROD user jenkins-tunnel (DR-3)
+//   - prod-kubeconfig   : kubeconfig of ServiceAccount jenkins-deployer (namespace opsflow-prod only, DR-3)
 // The ECR registry (<account-id>.dkr.ecr.<region>.amazonaws.com) is resolved at run time from that
 // credential, so the AWS account ID is never written into Git.
 
@@ -14,6 +16,22 @@ def withAws(Closure body) {
     passwordVariable: 'AWS_SECRET_ACCESS_KEY'
   )]) {
     body()
+  }
+}
+
+// DR-3: open an SSH tunnel to the PROD Kubernetes API only for the PROD stages, then close it.
+def withProd(Closure body) {
+  withCredentials([
+    sshUserPrivateKey(credentialsId: 'prod-tunnel-ssh', keyFileVariable: 'TUNNEL_KEY', usernameVariable: 'TUNNEL_USER'),
+    file(credentialsId: 'prod-kubeconfig', variable: 'KUBECONFIG')
+  ]) {
+    sh '''
+      ssh -i "$TUNNEL_KEY" -o StrictHostKeyChecking=accept-new -o ExitOnForwardFailure=yes \
+          -M -S /tmp/opsflow-prod-tunnel -fNT -L 16443:127.0.0.1:6443 "$TUNNEL_USER@$PROD_HOST"
+      kubectl version --request-timeout=15s >/dev/null && echo "PROD API reachable through the tunnel"
+    '''
+    try { body() }
+    finally { sh 'ssh -S /tmp/opsflow-prod-tunnel -O exit "$TUNNEL_USER@$PROD_HOST" || true' }
   }
 }
 
@@ -34,6 +52,8 @@ pipeline {
     FE_REPO         = 'opsflow-antares-frontend'
     DEV_URL         = 'http://192.168.56.50:30080'
     ROLLOUT_TIMEOUT = '2400s'                  // first pull of a new image from ECR over the office link (~100 kB/s) is slow
+    PROD_HOST       = '23.20.55.236'               // PROD Elastic IP = the public entry point (not a secret)
+    PROD_URL        = 'http://23.20.55.236:30080'
   }
 
   stages {
@@ -42,7 +62,7 @@ pipeline {
         checkout scm
         script {
           env.GIT_SHORT = sh(script: 'git rev-parse --short=7 HEAD', returnStdout: true).trim()
-          if (env.BRANCH_NAME == 'main') {
+          if (env.BRANCH_NAME == 'main' || env.TAG_NAME) {
             // Registry = <account-id>.dkr.ecr.<region>.amazonaws.com, read from the CI user's own identity
             withAws {
               def account = sh(script: 'aws sts get-caller-identity --query Account --output text',
@@ -80,11 +100,13 @@ pipeline {
       steps {
         sh '''
           docker build --pull \
+            --provenance=false --sbom=false \
             --label org.opencontainers.image.revision="$GIT_COMMIT" \
             -t "$ECR_REGISTRY/$BE_REPO:$GIT_SHORT" \
             ./backend
 
           docker build --pull \
+            --provenance=false --sbom=false \
             --label org.opencontainers.image.revision="$GIT_COMMIT" \
             -t "$ECR_REGISTRY/$FE_REPO:$GIT_SHORT" \
             ./frontend
@@ -203,6 +225,102 @@ pipeline {
           bash scripts/verify-env.sh opsflow-dev "$DEV_URL" "$BACKEND_IMAGE" "$FRONTEND_IMAGE"
         '''
       }
+    }
+
+    // ---------------- Release to PROD: only for tags v1.0.x ----------------
+    // #657473: a release starts from a Git tag; it must be the commit DEV runs and verified
+    stage('Release: resolve DEV-verified image') {
+      when { buildingTag() }
+      steps {
+        script {
+          if (!(env.TAG_NAME ==~ /v1\.0\.\d+/)) { error "Tag ${env.TAG_NAME} is not a release tag (v1.0.x)" }
+          withAws {
+            sh '''
+              d() { aws ecr describe-images --region "$AWS_REGION" --repository-name "$1" \
+                      --image-ids imageTag="$GIT_SHORT" --query 'imageDetails[0].imageDigest' --output text; }
+              BE_D=$(d "$BE_REPO"); FE_D=$(d "$FE_REPO")
+              DEV_BE=$(kubectl -n opsflow-dev get deploy opsflow-backend  -o jsonpath='{.spec.template.spec.containers[0].image}')
+              DEV_FE=$(kubectl -n opsflow-dev get deploy opsflow-frontend -o jsonpath='{.spec.template.spec.containers[0].image}')
+              if [ "${DEV_BE#*@}" != "$BE_D" ] || [ "${DEV_FE#*@}" != "$FE_D" ]; then
+                echo "STOP: commit $GIT_SHORT is not what DEV runs and verified."
+                echo "DEV runs: $DEV_BE  /  $DEV_FE"; exit 1
+              fi
+              printf 'BACKEND_IMAGE=%s\\nFRONTEND_IMAGE=%s\\n' \
+                "$ECR_REGISTRY/$BE_REPO@$BE_D" "$ECR_REGISTRY/$FE_REPO@$FE_D" | tee image-digests.env
+            '''
+          }
+        }
+      }
+    }
+
+    // #657473: a person must approve before anything reaches PROD
+    stage('Approval') {
+      when { buildingTag() }
+      steps {
+        timeout(time: 60, unit: 'MINUTES') {
+          input message: "Promote ${env.TAG_NAME} (commit ${env.GIT_SHORT}) to PROD? Digests are in the log above.",
+                ok: 'Promote to PROD'
+        }
+      }
+    }
+
+    // #657475: add the release tag to the SAME image in ECR - no docker build in a release
+    stage('Promote (retag in ECR, no rebuild)') {
+      when { buildingTag() }
+      steps {
+        script {
+          withAws {
+            sh '''
+              for repo in "$BE_REPO" "$FE_REPO"; do
+                OUT=$(aws ecr batch-get-image --region "$AWS_REGION" --repository-name "$repo" \
+                       --image-ids imageTag="$GIT_SHORT" --output json \
+                       --accepted-media-types application/vnd.oci.image.index.v1+json \
+                         application/vnd.oci.image.manifest.v1+json \
+                         application/vnd.docker.distribution.manifest.v2+json \
+                         application/vnd.docker.distribution.manifest.list.v2+json)
+                MANIFEST=$(echo "$OUT" | jq -r '.images[0].imageManifest')
+                MTYPE=$(echo "$OUT" | jq -r '.images[0].imageManifestMediaType')
+                aws ecr put-image --region "$AWS_REGION" --repository-name "$repo" --image-tag "$TAG_NAME" \
+                  --image-manifest "$MANIFEST" --image-manifest-media-type "$MTYPE" >/dev/null 2>&1 \
+                  || echo "$repo:$TAG_NAME already exists"
+                aws ecr describe-images --region "$AWS_REGION" --repository-name "$repo" \
+                  --image-ids imageTag="$TAG_NAME" --query 'imageDetails[0].[imageDigest,imageTags]' --output text
+              done
+            '''
+          }
+        }
+      }
+    }
+
+    // #657475: deploy the digest to PROD through the DR-3 tunnel (Moshrekul's k8s/deploy-prod.sh)
+    stage('Deploy PROD') {
+      when { buildingTag() }
+      steps {
+        script {
+          withProd {
+            sh '''
+              set -a; . ./image-digests.env; set +a
+              APP_VERSION="${TAG_NAME#v}" ROLLOUT_TIMEOUT=900s bash k8s/deploy-prod.sh
+            '''
+          }
+        }
+      }
+    }
+
+    // #657478: the same automated checks as DEV, now on PROD
+    stage('Verify PROD') {
+      when { buildingTag() }
+      steps {
+        script {
+          withProd {
+            sh '''
+              set -a; . ./image-digests.env; set +a
+              ROLLOUT_TIMEOUT=900s bash scripts/verify-env.sh opsflow-prod "$PROD_URL" "$BACKEND_IMAGE" "$FRONTEND_IMAGE"
+            '''
+          }
+        }
+      }
+      post { success { archiveArtifacts artifacts: 'image-digests.env' } }
     }
   }
 
