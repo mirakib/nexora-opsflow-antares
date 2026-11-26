@@ -1,11 +1,11 @@
-# D2-02.3 - Backend API (Node.js) Deployment and internal Service.
-# Image name is filled in by k8s/deploy-dev.sh from k8s/dev/images.env (__BACKEND_IMAGE__).
+# D4-01 (#657434) - Backend API for PROD: 2 replicas, probes, limits, zero-downtime rolling updates.
+# Image (__BACKEND_IMAGE__) is filled in by k8s/deploy-prod.sh with the released digest.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: opsflow-backend
-  namespace: opsflow-dev
-  labels: { app: opsflow-backend, team: antares, env: dev }
+  namespace: opsflow-prod
+  labels: { app: opsflow-backend, team: antares, env: prod }
 spec:
   replicas: 2
   strategy:
@@ -15,16 +15,15 @@ spec:
     matchLabels: { app: opsflow-backend }
   template:
     metadata:
-      labels: { app: opsflow-backend, team: antares, env: dev }
+      labels: { app: opsflow-backend, team: antares, env: prod }
     spec:
-
       securityContext:
         runAsNonRoot: true                 # image declares USER 1000 (backend/Dockerfile)
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: backend
           image: __BACKEND_IMAGE__
-          imagePullPolicy: IfNotPresent    # pipeline deploys by digest from ECR; manual deploys may use local images
+          imagePullPolicy: IfNotPresent    # pinned by digest; pulled from ECR with the instance role
           ports:
             - { name: http, containerPort: 8080 }
           envFrom:
@@ -63,8 +62,8 @@ apiVersion: v1
 kind: Service
 metadata:
   name: opsflow-backend                    # must match proxy_pass in frontend/nginx.conf
-  namespace: opsflow-dev
-  labels: { app: opsflow-backend, team: antares, env: dev }
+  namespace: opsflow-prod
+  labels: { app: opsflow-backend, team: antares, env: prod }
 spec:
   type: ClusterIP                          # internal only
   selector: { app: opsflow-backend }

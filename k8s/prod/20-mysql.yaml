@@ -1,14 +1,14 @@
-# D2-03.1 - MySQL 8.4 as a StatefulSet with a persistent volume and a cluster-internal Service.
+# D4-01 (#657433) - PROD: MySQL 8.4 as a StatefulSet with a persistent volume and a cluster-internal Service.
 # Handbook 3.2 (persistent volume, data survives a pod restart) and 5.3 (3306 cluster-internal only).
 # Credentials come from Secrets created by scripts/create-dev-secrets.sh - no value in this file.
 # Init scripts (schema, synthetic seed, app user) come from ConfigMap opsflow-db-init, created by
-# k8s/deploy-dev.sh from database/*.sql and k8s/mysql-init/03_app_user.sh (D2-03.2).
+# k8s/deploy-prod.sh from database/*.sql and k8s/mysql-init/03_app_user.sh (D2-03.2).
 apiVersion: v1
 kind: Service
 metadata:
-  name: opsflow-mysql                      # = DB_HOST in k8s/dev/10-backend-config.yaml
-  namespace: opsflow-dev
-  labels: { app: opsflow-mysql, team: antares, env: dev }
+  name: opsflow-mysql                      # = DB_HOST in k8s/prod/10-backend-config.yaml
+  namespace: opsflow-prod
+  labels: { app: opsflow-mysql, team: antares, env: prod }
 spec:
   type: ClusterIP                          # never NodePort/LoadBalancer: 3306 stays inside the cluster
   selector: { app: opsflow-mysql }
@@ -19,8 +19,8 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: opsflow-mysql
-  namespace: opsflow-dev
-  labels: { app: opsflow-mysql, team: antares, env: dev }
+  namespace: opsflow-prod
+  labels: { app: opsflow-mysql, team: antares, env: prod }
 spec:
   serviceName: opsflow-mysql
   replicas: 1                              # single MySQL instance (HA is designed, not built)
@@ -28,7 +28,7 @@ spec:
     matchLabels: { app: opsflow-mysql }
   template:
     metadata:
-      labels: { app: opsflow-mysql, team: antares, env: dev }
+      labels: { app: opsflow-mysql, team: antares, env: prod }
     spec:
       terminationGracePeriodSeconds: 60    # time for a clean InnoDB shutdown
       securityContext:
@@ -82,9 +82,9 @@ spec:
   volumeClaimTemplates:                    # PVC data-opsflow-mysql-0, re-attached to every new pod
     - metadata:
         name: data
-        labels: { app: opsflow-mysql, team: antares, env: dev }
+        labels: { app: opsflow-mysql, team: antares, env: prod }
       spec:
         accessModes: ["ReadWriteOnce"]
-        storageClassName: local-path       # K3s built-in, directory on the VM disk
+        storageClassName: local-path       # K3s built-in: directory on the instance's encrypted EBS root volume
         resources:
           requests: { storage: 2Gi }
