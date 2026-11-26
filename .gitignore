@@ -32,3 +32,4 @@ crash.log
 # Monitoring (D4-04): generated from templates / secrets, never committed
 monitoring/prometheus.yml
 monitoring/.env.grafana
+.evidence
