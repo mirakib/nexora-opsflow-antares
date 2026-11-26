@@ -272,20 +272,29 @@ pipeline {
           withAws {
             sh '''
               for repo in "$BE_REPO" "$FE_REPO"; do
-                OUT=$(aws ecr batch-get-image --region "$AWS_REGION" --repository-name "$repo" \
-                       --image-ids imageTag="$GIT_SHORT" --output json \
-                       --accepted-media-types application/vnd.oci.image.index.v1+json \
-                         application/vnd.oci.image.manifest.v1+json \
-                         application/vnd.docker.distribution.manifest.v2+json \
-                         application/vnd.docker.distribution.manifest.list.v2+json)
-                MANIFEST=$(echo "$OUT" | jq -r '.images[0].imageManifest')
-                MTYPE=$(echo "$OUT" | jq -r '.images[0].imageManifestMediaType')
-                aws ecr put-image --region "$AWS_REGION" --repository-name "$repo" --image-tag "$TAG_NAME" \
-                  --image-manifest "$MANIFEST" --image-manifest-media-type "$MTYPE" >/dev/null 2>&1 \
-                  || echo "$repo:$TAG_NAME already exists"
-                aws ecr describe-images --region "$AWS_REGION" --repository-name "$repo" \
-                  --image-ids imageTag="$TAG_NAME" --query 'imageDetails[0].[imageDigest,imageTags]' --output text
+                aws ecr batch-get-image --region "$AWS_REGION" --repository-name "$repo" \
+                  --image-ids imageTag="$GIT_SHORT" --output json \
+                  --accepted-media-types application/vnd.oci.image.index.v1+json \
+                    application/vnd.oci.image.manifest.v1+json \
+                    application/vnd.docker.distribution.manifest.v2+json \
+                    application/vnd.docker.distribution.manifest.list.v2+json > ecr-image.json
+                # Work with files, never echo: /bin/sh (dash) echo rewrites the escaped newlines inside the
+                # manifest JSON. The manifest must reach put-image byte-for-byte so the digest stays the same.
+                jq -j '.images[0].imageManifest' ecr-image.json > ecr-manifest.json
+                MTYPE=$(jq -r '.images[0].imageManifestMediaType' ecr-image.json)
+                SRC=$(jq -r '.images[0].imageId.imageDigest' ecr-image.json)
+                if ! aws ecr put-image --region "$AWS_REGION" --repository-name "$repo" --image-tag "$TAG_NAME" \
+                       --image-manifest file://ecr-manifest.json --image-manifest-media-type "$MTYPE" \
+                       --image-digest "$SRC" > /dev/null 2> put-image.err; then
+                  grep -q ImageAlreadyExistsException put-image.err || { cat put-image.err; exit 1; }
+                  echo "$repo:$TAG_NAME already exists"
+                fi
+                DST=$(aws ecr describe-images --region "$AWS_REGION" --repository-name "$repo" \
+                        --image-ids imageTag="$TAG_NAME" --query 'imageDetails[0].imageDigest' --output text)
+                [ "$DST" = "$SRC" ] || { echo "STOP: $repo:$TAG_NAME is $DST, expected $SRC"; exit 1; }
+                echo "$repo: $TAG_NAME -> $DST (same digest as $GIT_SHORT, no rebuild)"
               done
+              rm -f ecr-image.json ecr-manifest.json put-image.err
             '''
           }
         }
