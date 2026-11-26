@@ -4,7 +4,7 @@
 # Safe to re-run: a Secret is created only if it is missing, because MySQL keeps the
 # first password in its data volume (a new password would break the backend).
 set -euo pipefail
-NS=opsflow-dev
+NS="${1:-opsflow-dev}"          # usage: create-dev-secrets.sh [namespace]   (opsflow-prod on PROD)
 gen() { openssl rand -base64 32 | tr -d '=+/'; }
 
 # MySQL root password - only the MySQL pod gets this one
