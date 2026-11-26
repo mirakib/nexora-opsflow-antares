@@ -1,0 +1,23 @@
+# D4-04 (#657511) - Team monitoring VM, outside PROD (Handbook 3.5, DR-4). Runs on Fahim's workstation.
+# `vagrant up` in this folder builds it from scratch; `vagrant provision` re-applies the configuration.
+Vagrant.configure("2") do |config|
+  config.vm.box = "ubuntu/jammy64"
+  config.vm.box_check_update = false
+  config.vm.hostname = "opsflow-monitoring"
+  config.vm.boot_timeout = 600
+
+  # This folder (monitoring/) is available inside the VM as /monitoring
+  config.vm.synced_folder ".", "/monitoring"
+
+  # Host-only network: Prometheus and Grafana are reachable only from this workstation
+  config.vm.network "private_network", ip: "192.168.56.60"
+
+  config.vm.provider "virtualbox" do |vb|
+    vb.name = "nexora-antares-monitoring"
+    vb.cpus = 2
+    vb.memory = 3072
+    vb.gui = false
+  end
+
+  config.vm.provision "shell", path: "provision-monitoring.sh"
+end
