@@ -48,8 +48,3 @@ Run by an engineer with their own key, from the repository folder:
 `scp -r k8s/prod-bootstrap scripts/create-dev-secrets.sh ubuntu@23.20.55.236:/tmp/` then
 `ssh ubuntu@23.20.55.236 "sudo k3s kubectl apply -f /tmp/prod-bootstrap/ && sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml bash /tmp/create-dev-secrets.sh opsflow-prod; rm -rf /tmp/prod-bootstrap /tmp/create-dev-secrets.sh"`
 Then rebuild the Jenkins credential `prod-kubeconfig` (DR-3) and apply kube-state-metrics (DR-4).
-
-## Change history / tested by
-| Date | Change | Author | Tested by (not the author) | Result |
-|---|---|---|---|---|
-| 26 Nov 2026 | v1: access, stop, start, release, bootstrap | Moshrekul Islam | <Fahim Ahmed> (§1 + §2 at <HH:MM>) | <OK / notes> |
