@@ -1,0 +1,72 @@
+# D2-02.3 - Backend API (Node.js) Deployment and internal Service.
+# Image name is filled in by k8s/deploy-dev.sh from k8s/dev/images.env (__BACKEND_IMAGE__).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opsflow-backend
+  namespace: opsflow-dev
+  labels: { app: opsflow-backend, team: antares, env: dev }
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }   # never fewer than 2 ready pods during a release
+  selector:
+    matchLabels: { app: opsflow-backend }
+  template:
+    metadata:
+      labels: { app: opsflow-backend, team: antares, env: dev }
+    spec:
+
+      securityContext:
+        runAsNonRoot: true                 # image declares USER 1000 (backend/Dockerfile)
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: backend
+          image: __BACKEND_IMAGE__
+          imagePullPolicy: IfNotPresent    # pipeline deploys by digest from ECR; manual deploys may use local images
+          ports:
+            - { name: http, containerPort: 8080 }
+          envFrom:
+            - configMapRef: { name: opsflow-backend-config }
+          env:
+            - name: DB_USER
+              valueFrom: { secretKeyRef: { name: opsflow-db-app, key: DB_USER } }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: opsflow-db-app, key: DB_PASSWORD } }
+          # Readiness: "should this pod get traffic?" - checks MySQL, 503 when the DB is down.
+          readinessProbe:
+            httpGet: { path: /health/ready, port: http }
+            periodSeconds: 5
+            failureThreshold: 3
+          # Liveness: "is the process stuck?" - stays 200 while MySQL is down, so a DB outage
+          # does not restart-loop the API.
+          livenessProbe:
+            httpGet: { path: /health/live, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits:   { cpu: 500m, memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: opsflow-backend                    # must match proxy_pass in frontend/nginx.conf
+  namespace: opsflow-dev
+  labels: { app: opsflow-backend, team: antares, env: dev }
+spec:
+  type: ClusterIP                          # internal only
+  selector: { app: opsflow-backend }
+  ports:
+    - { name: http, port: 8080, targetPort: http }
