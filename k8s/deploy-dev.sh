@@ -42,6 +42,12 @@ for f in k8s/dev/[2-9]*.yaml; do
       -e "s|__FRONTEND_IMAGE__|${FRONTEND_IMAGE}|g" "$f" | kubectl apply -f -
 done
 
+# 4b. kube-state-metrics for the team Prometheus (D4-04, DR-4). Cluster-wide objects, so applied here with the
+#     DEV admin kubeconfig. On PROD it is applied once by an engineer (Jenkins has no cluster rights there, DR-3).
+if [ -d monitoring/kube-state-metrics ]; then
+  kubectl apply -f monitoring/kube-state-metrics/
+fi
+
 # 5. Wait until everything is up
 if kubectl -n "$NS" get statefulset opsflow-mysql >/dev/null 2>&1; then
   kubectl -n "$NS" rollout status statefulset/opsflow-mysql --timeout=300s
