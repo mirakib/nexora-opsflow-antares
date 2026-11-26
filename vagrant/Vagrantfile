@@ -18,6 +18,11 @@ Vagrant.configure("2") do |config|
   # Host-Only Private Network (exposes all VM ports directly to Windows at 192.168.56.50)
   config.vm.network "private_network", ip: "192.168.56.50"
 
+  # D4-04 / DR-4: expose ONLY the two metrics NodePorts on the workstation's office-LAN address, for the
+  # team monitoring VM on another workstation. Windows Firewall allows only that workstation (see DR-4).
+  config.vm.network "forwarded_port", guest: 30091, host: 30091, host_ip: "0.0.0.0", id: "opsflow-backend-metrics"
+  config.vm.network "forwarded_port", guest: 30092, host: 30092, host_ip: "0.0.0.0", id: "kube-state-metrics"
+
   # VirtualBox Provider Sizing (Section 3.2: 4 vCPU, 8 GB RAM)
   config.vm.provider "virtualbox" do |vb|
     vb.name = "nexora-antares-dev"

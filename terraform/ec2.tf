@@ -44,6 +44,7 @@ resource "aws_instance" "prod" {
     k3s_version               = var.k3s_version
     ecr_cp_version            = var.ecr_credential_provider_version
     jenkins_tunnel_public_key = var.jenkins_tunnel_public_key
+    extra_admin_public_keys   = var.extra_admin_public_keys
     log_group                 = aws_cloudwatch_log_group.backend.name
   }), "\r\n", "\n")
 
