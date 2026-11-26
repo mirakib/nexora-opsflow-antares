@@ -160,3 +160,4 @@ added lock file for both frontend and backend so that we can build same image on
 A-xx | Approved source = office public IP 119.148.18.62/32 (checkip.amazonaws.com from the office, 25 Nov). If it changes, update approved_cidrs and re-apply. | AWS Usage Guidelines 3.4
 A-xx | VPC CIDR 10.12.0.0/16 as issued in the team's AWS access email; the guidelines table shows 10.62.0.0/16 — the issued value takes precedence. | AWS access email
 A-xx | Terraform state is local (one engineer, Sujoy, applies; state backed up privately, never committed). Chosen for simplicity within the timebox. | AWS Usage Guidelines 6.1
+A-xx | PROD MySQL uses K3s local-path storage, which places the data on the instance's encrypted gp3 EBS root volume (30 GB, delete-on-termination). This meets "MySQL with EBS-backed storage" with one volume; off-instance backups follow in DR-5. | Handbook 9.2 D4-01

@@ -1,0 +1,90 @@
+# D2-03.1 - MySQL 8.4 as a StatefulSet with a persistent volume and a cluster-internal Service.
+# Handbook 3.2 (persistent volume, data survives a pod restart) and 5.3 (3306 cluster-internal only).
+# Credentials come from Secrets created by scripts/create-dev-secrets.sh - no value in this file.
+# Init scripts (schema, synthetic seed, app user) come from ConfigMap opsflow-db-init, created by
+# k8s/deploy-dev.sh from database/*.sql and k8s/mysql-init/03_app_user.sh (D2-03.2).
+apiVersion: v1
+kind: Service
+metadata:
+  name: opsflow-mysql                      # = DB_HOST in k8s/dev/10-backend-config.yaml
+  namespace: opsflow-dev
+  labels: { app: opsflow-mysql, team: antares, env: dev }
+spec:
+  type: ClusterIP                          # never NodePort/LoadBalancer: 3306 stays inside the cluster
+  selector: { app: opsflow-mysql }
+  ports:
+    - { name: mysql, port: 3306, targetPort: mysql }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: opsflow-mysql
+  namespace: opsflow-dev
+  labels: { app: opsflow-mysql, team: antares, env: dev }
+spec:
+  serviceName: opsflow-mysql
+  replicas: 1                              # single MySQL instance (HA is designed, not built)
+  selector:
+    matchLabels: { app: opsflow-mysql }
+  template:
+    metadata:
+      labels: { app: opsflow-mysql, team: antares, env: dev }
+    spec:
+      terminationGracePeriodSeconds: 60    # time for a clean InnoDB shutdown
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999                     # the "mysql" user of the official image
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: mysql
+          image: mysql:8.4
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: mysql, containerPort: 3306 }
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom: { secretKeyRef: { name: opsflow-mysql-root, key: MYSQL_ROOT_PASSWORD } }
+            # Used only by the init script 03_app_user.sh to create the least-privilege app user
+            - name: DB_USER
+              valueFrom: { secretKeyRef: { name: opsflow-db-app, key: DB_USER } }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: opsflow-db-app, key: DB_PASSWORD } }
+          # The password is expanded inside the container; the manifest holds only the variable name.
+          # -h 127.0.0.1 forces TCP: during first initialisation MySQL runs without networking,
+          # so these checks pass only once initialisation is complete.
+          startupProbe:                    # up to 30 x 10 s = 5 min for the first initialisation
+            exec: { command: ["sh", "-c", "MYSQL_PWD=\"$MYSQL_ROOT_PASSWORD\" mysqladmin -h 127.0.0.1 -uroot ping"] }
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            exec: { command: ["sh", "-c", "MYSQL_PWD=\"$MYSQL_ROOT_PASSWORD\" mysql -h 127.0.0.1 -uroot -e 'SELECT 1'"] }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            exec: { command: ["sh", "-c", "MYSQL_PWD=\"$MYSQL_ROOT_PASSWORD\" mysqladmin -h 127.0.0.1 -uroot ping"] }
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits:   { cpu: "1",  memory: 1Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/mysql }
+            - { name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+      volumes:
+        - name: init
+          configMap: { name: opsflow-db-init }
+  volumeClaimTemplates:                    # PVC data-opsflow-mysql-0, re-attached to every new pod
+    - metadata:
+        name: data
+        labels: { app: opsflow-mysql, team: antares, env: dev }
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: local-path       # K3s built-in, directory on the VM disk
+        resources:
+          requests: { storage: 2Gi }
