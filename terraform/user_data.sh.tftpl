@@ -19,6 +19,11 @@ chown jenkins-tunnel:jenkins-tunnel /home/jenkins-tunnel/.ssh/authorized_keys
 chmod 600 /home/jenkins-tunnel/.ssh/authorized_keys
 %{ endif ~}
 
+# Additional engineers' own SSH keys (DR-3 / Guidelines 9.1: each engineer uses their own key)
+%{ for key in extra_admin_public_keys ~}
+echo '${key}' >> /home/ubuntu/.ssh/authorized_keys
+%{ endfor ~}
+
 # 2. ECR credential provider: K3s gets ECR login tokens from the IAM ROLE, so no keys on disk (D3-05.3)
 install -d /var/lib/rancher/credentialprovider/bin
 curl -fsSL -o /var/lib/rancher/credentialprovider/bin/ecr-credential-provider \

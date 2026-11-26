@@ -52,6 +52,11 @@ variable "jenkins_tunnel_public_key" { # Day 4 (DR-3): Jenkins' key for the SSH 
   type    = string
   default = ""
 }
+variable "extra_admin_public_keys" { # one SSH public key per additional engineer - never a shared key (Guidelines 9.1)
+  type    = list(string)
+  default = []
+}
+
 variable "k3s_version" { # same version as DEV (DR-1)
   type    = string
   default = "v1.37.2+k3s1"

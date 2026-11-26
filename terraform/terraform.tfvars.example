@@ -11,3 +11,4 @@ instance_type             = "t3.medium"
 root_volume_gb            = 30
 admin_public_key          = "ssh-ed25519 AAAA... antares-prod-admin"
 jenkins_tunnel_public_key = "" # Day 4: ssh-ed25519 AAAA... jenkins-prod-tunnel
+extra_admin_public_keys   = [] # e.g. ["ssh-ed25519 AAAA... moshrekul", "ssh-ed25519 AAAA... fahim"]
