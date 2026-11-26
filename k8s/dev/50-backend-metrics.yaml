@@ -1,0 +1,12 @@
+# D4-04 (#657513) - Backend /metrics for the team Prometheus (DR-4). DEV: forwarded only to the monitoring workstation.
+apiVersion: v1
+kind: Service
+metadata:
+  name: opsflow-backend-metrics
+  namespace: opsflow-dev
+  labels: { app: opsflow-backend, team: antares, env: dev }
+spec:
+  type: NodePort
+  selector: { app: opsflow-backend }
+  ports:
+    - { name: metrics, port: 8080, targetPort: http, nodePort: 30091 }

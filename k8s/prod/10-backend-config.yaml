@@ -1,0 +1,17 @@
+# D2-02.2 - Non-secret backend settings. Keys come from backend/.env.example and backend/src/db.js.
+# DB_USER and DB_PASSWORD are NOT here: they come from Secret opsflow-db-app (scripts/create-dev-secrets.sh).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opsflow-backend-config
+  namespace: opsflow-dev
+  labels: { app: opsflow-backend, team: antares, env: dev }
+data:
+  NODE_ENV: production
+  PORT: "8080"
+  DB_HOST: opsflow-mysql          # MySQL Service name (D2-03)
+  DB_PORT: "3306"
+  DB_NAME: opsflow
+  APP_ENV: PROD
+  APP_VERSION: "__APP_VERSION__"
+  CORS_ORIGINS: http://23.20.55.236:30080     # DEV entry point (NodePort, see DR-1 §3)

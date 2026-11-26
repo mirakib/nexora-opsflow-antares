@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: jenkins-deployer
+  namespace: opsflow-prod
+  labels: { app: opsflow, team: antares, env: prod }
+---
+apiVersion: v1
+kind: Secret
+type: kubernetes.io/service-account-token
+metadata:
+  name: jenkins-deployer-token
+  namespace: opsflow-prod
+  annotations: { kubernetes.io/service-account.name: jenkins-deployer }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: jenkins-deployer
+  namespace: opsflow-prod
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps", "services", "pods", "persistentvolumeclaims", "events"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "replicasets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: jenkins-deployer
+  namespace: opsflow-prod
+subjects:
+  - { kind: ServiceAccount, name: jenkins-deployer, namespace: opsflow-prod }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: jenkins-deployer }

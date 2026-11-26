@@ -4,8 +4,10 @@
 #   bash scripts/persistence-test-dev.sh "Persistence Test D2" | tee ~/evidence/d2-03.4.txt
 # Passes when the MySQL pod UID changes (new pod) and the same order ID/code is still returned.
 set -euo pipefail
-NS=opsflow-dev
-URL="http://192.168.56.50:30080"
+
+NS="${NS:-opsflow-dev}"                       # PROD: NS=opsflow-prod
+URL="${URL:-http://192.168.56.50:30080}"      # PROD: URL=http://127.0.0.1:30080 (run on the instance)
+
 NAME="${1:?usage: persistence-test-dev.sh \"<customer name used in the UI>\"}"
 Q=$(printf %s "$NAME" | jq -sRr @uri)
 
