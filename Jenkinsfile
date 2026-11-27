@@ -1,5 +1,7 @@
 // Nexora OpsFlow - Team Antares - Multibranch CI/CD Pipeline (Day 3)
 // Flow: Checkout -> Test -> Build -> Scan -> Push to ECR -> Deploy DEV -> Verify DEV;  tags v1.0.x: Resolve -> Approval -> Promote -> Deploy PROD -> Verify PROD
+// Day 5: Build Now on an EARLIER release tag re-deploys exactly its digests (Resolve prints REDEPLOY) = rollback / rebuild.
+// Any other tag (e.g. the freeze tag v1.0-prr) only runs Checkout: no test, no build, no deploy.
 // Jenkins Credentials used (stored encrypted in Jenkins, never in Git):
 //   - github-deploy-key : SSH private key (read-only GitHub deploy key)
 //   - aws-jenkins       : Username (AWS_ACCESS_KEY_ID) + Password (AWS_SECRET_ACCESS_KEY)
@@ -230,20 +232,28 @@ pipeline {
     // ---------------- Release to PROD: only for tags v1.0.x ----------------
     // #657473: a release starts from a Git tag; it must be the commit DEV runs and verified
     stage('Release: resolve DEV-verified image') {
-      when { buildingTag() }
+      when { tag pattern: 'v1[.]0[.][0-9]+', comparator: 'REGEXP' }   // release tags v1.0.x only
       steps {
         script {
-          if (!(env.TAG_NAME ==~ /v1\.0\.\d+/)) { error "Tag ${env.TAG_NAME} is not a release tag (v1.0.x)" }
           withAws {
             sh '''
+              # digest of an image tag in ECR; empty if the tag does not exist
               d() { aws ecr describe-images --region "$AWS_REGION" --repository-name "$1" \
-                      --image-ids imageTag="$GIT_SHORT" --query 'imageDetails[0].imageDigest' --output text; }
-              BE_D=$(d "$BE_REPO"); FE_D=$(d "$FE_REPO")
-              DEV_BE=$(kubectl -n opsflow-dev get deploy opsflow-backend  -o jsonpath='{.spec.template.spec.containers[0].image}')
-              DEV_FE=$(kubectl -n opsflow-dev get deploy opsflow-frontend -o jsonpath='{.spec.template.spec.containers[0].image}')
-              if [ "${DEV_BE#*@}" != "$BE_D" ] || [ "${DEV_FE#*@}" != "$FE_D" ]; then
-                echo "STOP: commit $GIT_SHORT is not what DEV runs and verified."
-                echo "DEV runs: $DEV_BE  /  $DEV_FE"; exit 1
+                      --image-ids imageTag="$2" --query 'imageDetails[0].imageDigest' --output text 2>/dev/null || true; }
+              BE_D=$(d "$BE_REPO" "$GIT_SHORT"); FE_D=$(d "$FE_REPO" "$GIT_SHORT")
+              case "$BE_D|$FE_D" in sha256:*'|'sha256:*) ;; *) echo "STOP: no images for commit $GIT_SHORT in ECR"; exit 1 ;; esac
+              if [ "$(d "$BE_REPO" "$TAG_NAME")" = "$BE_D" ] && [ "$(d "$FE_REPO" "$TAG_NAME")" = "$FE_D" ]; then
+                # #658154 rollback / #658173 rebuild: this release reached PROD before with exactly these digests.
+                # DEV may already run a newer commit, so the DEV check does not apply to a re-deploy.
+                echo "REDEPLOY of earlier release $TAG_NAME (ECR already holds $TAG_NAME on these digests)"
+              else
+                DEV_BE=$(kubectl -n opsflow-dev get deploy opsflow-backend  -o jsonpath='{.spec.template.spec.containers[0].image}')
+                DEV_FE=$(kubectl -n opsflow-dev get deploy opsflow-frontend -o jsonpath='{.spec.template.spec.containers[0].image}')
+                if [ "${DEV_BE#*@}" != "$BE_D" ] || [ "${DEV_FE#*@}" != "$FE_D" ]; then
+                  echo "STOP: commit $GIT_SHORT is not what DEV runs and verified."
+                  echo "DEV runs: $DEV_BE  /  $DEV_FE"; exit 1
+                fi
+                echo "NEW RELEASE $TAG_NAME: DEV runs and verified these digests"
               fi
               printf 'BACKEND_IMAGE=%s\\nFRONTEND_IMAGE=%s\\n' \
                 "$ECR_REGISTRY/$BE_REPO@$BE_D" "$ECR_REGISTRY/$FE_REPO@$FE_D" | tee image-digests.env
@@ -255,7 +265,7 @@ pipeline {
 
     // #657473: a person must approve before anything reaches PROD
     stage('Approval') {
-      when { buildingTag() }
+      when { tag pattern: 'v1[.]0[.][0-9]+', comparator: 'REGEXP' }   // release tags v1.0.x only
       steps {
         timeout(time: 60, unit: 'MINUTES') {
           input message: "Promote ${env.TAG_NAME} (commit ${env.GIT_SHORT}) to PROD? Digests are in the log above.",
@@ -266,7 +276,7 @@ pipeline {
 
     // #657475: add the release tag to the SAME image in ECR - no docker build in a release
     stage('Promote (retag in ECR, no rebuild)') {
-      when { buildingTag() }
+      when { tag pattern: 'v1[.]0[.][0-9]+', comparator: 'REGEXP' }   // release tags v1.0.x only
       steps {
         script {
           withAws {
@@ -303,13 +313,13 @@ pipeline {
 
     // #657475: deploy the digest to PROD through the DR-3 tunnel (Moshrekul's k8s/deploy-prod.sh)
     stage('Deploy PROD') {
-      when { buildingTag() }
+      when { tag pattern: 'v1[.]0[.][0-9]+', comparator: 'REGEXP' }   // release tags v1.0.x only
       steps {
         script {
           withProd {
             sh '''
               set -a; . ./image-digests.env; set +a
-              APP_VERSION="${TAG_NAME#v}" ROLLOUT_TIMEOUT=900s bash k8s/deploy-prod.sh
+              APP_VERSION="${TAG_NAME#v}" ROLLOUT_TIMEOUT=300s bash k8s/deploy-prod.sh
             '''
           }
         }
@@ -318,13 +328,13 @@ pipeline {
 
     // #657478: the same automated checks as DEV, now on PROD
     stage('Verify PROD') {
-      when { buildingTag() }
+      when { tag pattern: 'v1[.]0[.][0-9]+', comparator: 'REGEXP' }   // release tags v1.0.x only
       steps {
         script {
           withProd {
             sh '''
               set -a; . ./image-digests.env; set +a
-              ROLLOUT_TIMEOUT=900s bash scripts/verify-env.sh opsflow-prod "$PROD_URL" "$BACKEND_IMAGE" "$FRONTEND_IMAGE"
+              ROLLOUT_TIMEOUT=300s bash scripts/verify-env.sh opsflow-prod "$PROD_URL" "$BACKEND_IMAGE" "$FRONTEND_IMAGE"
             '''
           }
         }

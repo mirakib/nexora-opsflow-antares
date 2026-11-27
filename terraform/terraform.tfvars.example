@@ -12,3 +12,5 @@ root_volume_gb            = 30
 admin_public_key          = "ssh-ed25519 AAAA... antares-prod-admin"
 jenkins_tunnel_public_key = "" # Day 4: ssh-ed25519 AAAA... jenkins-prod-tunnel
 extra_admin_public_keys   = [] # e.g. ["ssh-ed25519 AAAA... moshrekul", "ssh-ed25519 AAAA... fahim"]
+
+alert_emails       = ["REPLACE_ENGINEER_EMAIL"]   # CloudWatch alarm e-mails (SNS); each address must confirm the AWS e-mail

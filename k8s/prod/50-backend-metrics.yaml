@@ -7,6 +7,9 @@ metadata:
   labels: { app: opsflow-backend, team: antares, env: prod }
 spec:
   type: NodePort
+  # D5-01.1 (#657653): Prometheus always scrapes the SAME backend pod, so counters do not jump between the
+  # two replicas (rate() stays correct). Values describe one pod of two (DR-4); per-pod scraping is the upgrade path.
+  sessionAffinity: ClientIP
   selector: { app: opsflow-backend }
   ports:
     - { name: metrics, port: 8080, targetPort: http, nodePort: 30091 }
