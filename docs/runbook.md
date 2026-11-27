@@ -103,14 +103,31 @@ Expected last line: `PROD BOOTSTRAP DONE`. Then rebuild the Jenkins credential `
 | Instance or volume lost                      | §9 rebuild + restore                                                                                                                        | see resilience results | §9                                                                                                |
 | OpsFlowDown alert firing                     | find which tier is down                                                                                                                     | —                      | `sudo k3s kubectl -n opsflow-prod get pods`; `… logs deploy/opsflow-backend --tail=20`; §2 checks |
 
-## 9. Rebuild PROD from scratch (instance or data lost) — timed procedure
-
 Run by an engineer with Terraform rights (only Sujoy applies). Write the time after each step.
 
 1. **If PROD still answers:** create a marker order, take a backup and **note its file name**
    (§7 `now`). If PROD is gone, take the newest file from §7 `list` _before_ step 3.
 2. `cd terraform; terraform plan -replace=aws_instance.prod -out=tfplan` (or the planned change, e.g. a CIDR change
    with `-replace=aws_internet_gateway.main`). Read the plan: only the instance and network resources may be replaced. Then `terraform apply tfplan`.
+3. Remove the old host key for you **and** Jenkins (DEV VM):
+   `ssh-keygen -R 23.20.55.236; sudo -u jenkins ssh-keygen -R 23.20.55.236 -f /var/lib/jenkins/.ssh/known_hosts`
+4. Wait until user data is finished: `sudo grep "BOOTSTRAP DONE" /var/log/opsflow-bootstrap.log` on PROD (≈ 3–5 min).
+5. §5 bootstrap (bundle + `prod-bootstrap.sh`).
+6. New kubeconfig for Jenkins: build it as in DR-3 (token from Secret `jenkins-deployer-token`, CA from
+   `/etc/rancher/k3s/k3s.yaml`, server `https://127.0.0.1:16443`), then Jenkins → Credentials → `prod-kubeconfig` → Update → replace the file.
+   Delete the temporary file.
+7. Jenkins → Tags → the current release `v1.0.<n>` → **Build Now** (Resolve: `REDEPLOY`) → approve → `VERIFY PASSED`.
+8. §7 `restore opsflow-prod <file from step 1>`, then `verify opsflow-prod '<marker customer>'`.
+9. Checks: 6443 and 3306 closed from the office; alarms on the new instance ID; Prometheus 6 targets UP; OpsFlowDown resolved.
+10. Record T0 (apply) … T-end (data verified) = RTO; data written after the backup = RPO.
+
+## 9. Rebuild PROD from scratch (instance or data lost) — timed procedure
+
+Run by an engineer with Terraform rights (only Sujoy applies). Write the time after each step.
+
+1. **If PROD still answers:** create a marker order, take a backup and **note its file name**
+   (§7 `now`). If PROD is gone, take the newest file from §7 `list` _before_ step 3.
+2. From the repository root, run `terraform -chdir=terraform plan -replace=aws_instance.prod -out=tfplan`. Review the plan and confirm that only the PROD instance is replaced, with related updates such as the Elastic IP association and alarm references. Stop if the plan touches the VPC, subnet, gateway, or unrelated resources. Apply the reviewed plan using `terraform -chdir=terraform apply tfplan`.
 3. Remove the old host key for you **and** Jenkins (DEV VM):
    `ssh-keygen -R 23.20.55.236; sudo -u jenkins ssh-keygen -R 23.20.55.236 -f /var/lib/jenkins/.ssh/known_hosts`
 4. Wait until user data is finished: `sudo grep "BOOTSTRAP DONE" /var/log/opsflow-bootstrap.log` on PROD (≈ 3–5 min).
