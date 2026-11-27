@@ -82,3 +82,8 @@ locals {
     ManagedBy   = "terraform"
   }
 }
+
+variable "alert_emails" { # D5 - who gets CloudWatch alarm e-mails; set in terraform.tfvars (git-ignored), not in Git
+  type    = list(string)
+  default = []
+}
