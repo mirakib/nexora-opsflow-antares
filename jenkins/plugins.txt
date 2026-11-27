@@ -8,3 +8,4 @@ credentials-binding
 basic-branch-build-strategies
 timestamper
 pipeline-stage-view
+lockable-resources
