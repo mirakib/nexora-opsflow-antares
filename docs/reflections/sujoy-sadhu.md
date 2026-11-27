@@ -1,23 +1,11 @@
-﻿# Reflection — Sujoy Sadhu
+# Reflection — Sujoy Sadhu
 
-Draft for Sujoy to review and personalize before submission.
+On Day 1 I documented how OpsFlow should behave at runtime, helped divide the five days into a work breakdown structure and Redmine tickets, and drew the first architecture. I compared Kubernetes distributions in DR-1. Choosing K3s meant I could practise on the same distribution we would later operate on EC2. Writing down what the readiness endpoint actually checks turned out to matter more than I expected.
 
-## My role and what I delivered
+On Day 2 I set up the DEV namespace, configuration, Secrets and application workloads. For MySQL, I wanted evidence that storage survived a pod replacement. My first search returned no order because I used the wrong customer name. When I searched for the actual customer and matched the order code across two different pod UIDs, I had a persistence result I could explain. Measuring the time until the last pod became Ready also gave me a better reboot measurement than reading uptime later.
 
-I worked on the Day 5 production release, rollback, instance rebuild and reboot tests. For the rolling release I used a continuous probe alongside the Kubernetes rollout checks. The application switched from v1.0.0 to v1.0.1 and all 541 probes succeeded during that window.
+On Day 3 my responsibilities were the EC2/K3s host, DR-1 measurements and ECR integration. Moshrekul's network and IAM work and Fahim's scan pipeline were dependencies. Jenkins needed to publish images, while the instance needed to pull them through its role. On Day 4 I carried that separation into DR-3. Jenkins reached PROD through a restricted SSH tunnel, waited for approval, and promoted the DEV image digests. A shell command corrupted an ECR manifest on our first release attempt. Passing the manifest through a file preserved it. On the next attempt a PROD manifest still named the DEV namespace. The service account denied that request, which helped us find the mistake without broadening access. We released v1.0.0 from commit 602ec74.
 
-## The hardest problem I faced, and how I diagnosed it
+On Day 5 all 541 probes succeeded during the v1.0.1 rollout. In the bad-release drill the old pods could still answer while a new backend pod timed out on database port 3307. I learned to check the Deployment template, pod readiness and exact Jenkins revision together. Running an earlier good tag demonstrated an operator-triggered rollback. For the automatic rollback change, a missing Jenkins lock step stopped one drill before deployment. I would only report successful automatic recovery from a build that actually verified the restored application.
 
-Restoring data after the rebuild was the hardest part. The restore Job failed in the download step because the object name I used did not match the uploaded backup. I used the recorded upload filename and retried. The SQL restore completed in six seconds, and I checked the restored order records in both MySQL and the API.
-
-## A decision I would make differently, and why
-
-I would use UTC in every evidence file and capture pipeline milestones as they happen. Mixing workstation time and VM time made it harder to calculate recovery time. I would also create the second test order only after the backup upload has succeeded, then verify its absence in a controlled restore. Both markers appeared in this restore, so I could verify the returned data but could not measure RPO.
-
-## What I learned
-
-Endpoint availability, rollout success and recovery of stored data require separate checks. The deliberately broken backend failed readiness while v1.0.1 continued serving responses. Our probe still recorded four failed requests during the wider observation window, which needed to be included in the record. Sharing the probe results with the team helps keep the test record and release declaration consistent.
-
-## What I would improve next
-
-I would automate the capture of backup identity, pipeline run links and UTC event times. For each future drill I would predefine the expected before- and after-backup records, then record the API and database results against those expectations.
+During the rebuild, my first restore failed because the S3 filename was wrong. The upload log gave me the exact key. The SQL restore took six seconds, but getting the whole service and its data verified took 42 minutes and 36 seconds. Both marker orders came back, so that drill did not establish how much data we could lose. Next time I would use UTC from the start, capture the backup key and build links as each step finishes, and write the second marker only after upload completes. That would give a teammate enough evidence to repeat the test and judge the result independently.
