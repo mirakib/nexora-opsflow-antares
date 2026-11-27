@@ -1,0 +1,72 @@
+# D5-03.2 (#657656) - Automated MySQL backup, stored OFF the instance in S3 (DR-5).
+# Every 15 minutes: mysqldump (one consistent snapshot, least-privilege app user) -> gzip -> s3://nexora-antares-prod-backup-a0cd33/mysql/
+# The upload uses the instance IAM role (no access keys anywhere). Applied once by an engineer with admin rights
+# (PROD bootstrap, runbook section 5), never by the pipeline (DR-3: jenkins-deployer has no CronJob rights).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: opsflow-mysql-backup
+  namespace: opsflow-prod
+  labels: { app: opsflow-mysql-backup, team: antares, env: prod }
+spec:
+  schedule: "*/15 * * * *"                 # every 15 minutes -> RPO <= 15 minutes (DR-5)
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid                # never two backups at the same time
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 600
+      template:
+        metadata:
+          labels: { app: opsflow-mysql-backup, team: antares, env: prod }
+        spec:
+          restartPolicy: Never
+          volumes:
+            - name: backup
+              emptyDir: { sizeLimit: 256Mi }
+          initContainers:
+            # 1. Dump the opsflow database to a file: one consistent InnoDB snapshot, no table locks
+            - name: dump
+              image: mysql:8.4                 # same image as the database, so mysqldump matches the server
+              env:
+                - name: DB_USER
+                  valueFrom: { secretKeyRef: { name: opsflow-db-app, key: DB_USER } }
+                - name: MYSQL_PWD              # read by mysqldump; never on the command line
+                  valueFrom: { secretKeyRef: { name: opsflow-db-app, key: DB_PASSWORD } }
+              command:
+                - bash
+                - -c
+                - |
+                  set -euo pipefail
+                  F=/backup/opsflow-$(date -u +%Y%m%dT%H%M%SZ).sql.gz
+                  mysqldump -h opsflow-mysql -u"$DB_USER" --single-transaction --no-tablespaces \
+                    --skip-triggers --set-gtid-purged=OFF opsflow | gzip > "$F"
+                  gzip -t "$F"
+                  echo "dump ok: $(basename "$F") $(stat -c %s "$F") bytes"
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits:   { cpu: 500m, memory: 256Mi }
+              volumeMounts:
+                - { name: backup, mountPath: /backup }
+          containers:
+            # 2. Copy the file to S3 with the instance role (IMDSv2 hop limit 2 lets pods reach it, ec2.tf)
+            - name: upload
+              image: amazon/aws-cli:2.42.4
+              env:
+                - { name: AWS_REGION, value: us-east-1 }
+                - { name: BUCKET, value: nexora-antares-prod-backup-a0cd33 }
+              command:
+                - sh
+                - -c
+                - |
+                  set -e
+                  aws s3 cp /backup/ "s3://$BUCKET/mysql/" --recursive --only-show-errors
+                  echo "upload ok: $(ls /backup) -> s3://$BUCKET/mysql/"
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits:   { cpu: 500m, memory: 256Mi }
+              volumeMounts:
+                - { name: backup, mountPath: /backup }
