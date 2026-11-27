@@ -48,6 +48,10 @@ if [ -d monitoring/kube-state-metrics ]; then
   kubectl apply -f monitoring/kube-state-metrics/
 fi
 
+if [ -d monitoring/node-exporter ]; then
+  kubectl apply -f monitoring/node-exporter/
+fi
+
 # 5. Wait until everything is up
 if kubectl -n "$NS" get statefulset opsflow-mysql >/dev/null 2>&1; then
   kubectl -n "$NS" rollout status statefulset/opsflow-mysql --timeout=300s

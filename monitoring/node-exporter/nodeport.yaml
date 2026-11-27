@@ -1,0 +1,13 @@
+# Exposes node-exporter on NodePort 30093 for the team Prometheus (DR-4).
+# PROD: security group allows 30093 only from approved_cidrs. DEV: forwarded only to monitoring workstation.
+apiVersion: v1
+kind: Service
+metadata:
+  name: node-exporter-nodeport
+  namespace: kube-system
+  labels: { app: node-exporter, team: antares }
+spec:
+  type: NodePort
+  selector: { app.kubernetes.io/name: node-exporter }
+  ports:
+    - { name: metrics, port: 9100, targetPort: metrics, nodePort: 30093 }

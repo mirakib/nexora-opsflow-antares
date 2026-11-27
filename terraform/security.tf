@@ -9,6 +9,7 @@ locals {
     opsflow-http    = 30080
     backend-metrics = 30091
     kube-state      = 30092
+    node-exporter   = 30093
   }
 }
 
