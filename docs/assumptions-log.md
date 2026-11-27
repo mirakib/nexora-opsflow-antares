@@ -1,4 +1,4 @@
-# OpsFlow v1.0 — Assumptions Log
+﻿# OpsFlow v1.0 — Assumptions Log
 
 | | |
 |---|---|
@@ -123,28 +123,9 @@ These are given conditions, not team assumptions. They are listed so every entry
 | **Impact now** | Functionally none: the VPC is isolated, has no peering or VPN, and nothing routes between team VPCs. Risk: overlap with another team's range if VPCs are ever connected, and non-compliance with 3.3 |
 | **Ticket** | AP #657789 (Review #657787) |
 | **Owner** | Sujoy (Terraform, apply); Fahim (this record) |
-| **Status** | **Open**: fix planned |
+| **Status** | Retained per instructor direction and documented under #657789 |
 
-**Why it is not changed in place:** a new VPC CIDR forces Terraform to **replace** the VPC, subnet, route table,
-security group and the PROD instance (a new server; MySQL data on its root volume is lost). The Elastic IP is kept and
-re-attached, so the URL 23.20.55.236 does not change.
-
-**Plan to fix:**
-
-| Step | Action | Who | Check |
-|---|---|---|---|
-| 1 | Agree a maintenance window **before the release freeze (Fri 27 Nov)**; PROD down about 30 min. Data is synthetic and re-seeded | Team | Window noted on #657789 |
-| 2 | In `terraform.tfvars`: `vpc_cidr = "10.62.0.0/16"`, `public_subnet_cidr = "10.62.1.0/24"`. Update `terraform.tfvars.example` comments in a PR | Sujoy | PR reviewed |
-| 3 | `terraform plan`: expect replace of VPC, subnet, route table, association, security group, instance; EIP updated in place; nothing else destroyed | Sujoy | Plan saved in `.evidence/` |
-| 4 | `terraform apply`; wait for user data (K3s, ECR credential provider, `jenkins-tunnel`, keys) | Sujoy | Node `Ready` |
-| 5 | Re-run the PROD bootstrap from the runbook: namespace, RBAC, Secrets, kube-state-metrics; update Jenkins `prod-kubeconfig` (new token) and the PROD host key | Sujoy, Moshrekul | Runbook checklist |
-| 6 | Re-deploy `v1.0.0` (Build Now on the tag → approve) | Sujoy | `VERIFY PASSED: opsflow-prod`, same digests as DEV |
-| 7 | Re-check: 6443 closed, DR-3 tunnel proof, Prometheus PROD targets UP | Sujoy, Fahim | Evidence files |
-| 8 | Set DEV-01 to `Closed` with the evidence links | Fahim | This log |
-
-**If the window is not possible before the freeze:** keep 10.12.0.0/16 for v1.0.0, leave DEV-01 `Open`, and do the
-fix first after the freeze. The fallback is the same plan; rollback is restoring the previous tfvars values (another
-replacement).
+The Day 5 rebuild retained VPC `10.12.0.0/16` and subnet `10.12.1.0/24`. The instructor directed the team to record the deployed CIDR and retain it. This direction supersedes the earlier migration plan. Rebuild evidence #658173 records the existing VPC, its CIDR and the unchanged Elastic IP. Revisit the address plan with the instructor before any future network interconnection.
 
 ## 6. Change history
 

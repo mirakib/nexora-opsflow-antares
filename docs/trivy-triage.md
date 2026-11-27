@@ -1,4 +1,4 @@
-# Trivy triage table — Team Antares (T02)
+﻿# Trivy triage table — Team Antares (T02)
 
 Every HIGH or CRITICAL finding that Trivy reports for `opsflow-antares-backend` or `opsflow-antares-frontend` gets a decision here (DR-2).
 A CVE may be added to `.trivyignore` **only** if it has a row here with status `Accepted`, a reason, an owner and a review date.
@@ -54,3 +54,4 @@ Trade-off recorded: `apk upgrade` adds a layer (larger images) and makes the OS 
 | Date | Change | By |
 |---|---|---|
 | 25 Nov 2026 | v1: first scan; frontend base image and backend runtime hardened; gate passes for both images | Sujoy |
+| 27 Nov 2026 | Day 5 review pending. Capture the main commit and both Trivy artifacts, record HIGH and CRITICAL totals, confirm gate status, and document any triage decisions. | Sujoy |

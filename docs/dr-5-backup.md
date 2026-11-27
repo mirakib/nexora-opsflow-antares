@@ -41,4 +41,4 @@ the instance**, a restore into a controlled target with verified records, and a 
 
 ## 5. Evidence (27 Nov 2026)
 - First manual and scheduled backups in S3 (`d5-03.2-*.txt`), restore into `opsflow-restore-test` with identical row counts and the marker order (`d5-03.3-*.txt`).
-- Timed rebuild: PROD restored from S3 (`docs/rollback-record.md` §3).
+- Timed rebuild: PROD restored from S3 (`docs/rollback-record.md`).
