@@ -23,5 +23,5 @@ if ! kubectl -n "$NS" get secret opsflow-db-app >/dev/null 2>&1; then
 fi
 
 kubectl -n "$NS" label secret opsflow-mysql-root opsflow-db-app \
-  app=opsflow team=antares env=dev --overwrite >/dev/null
+    app=opsflow team=antares env="${NS#opsflow-}" --overwrite >/dev/null   # env=dev or env=prod
 echo "secrets present in $NS (values not shown)"
