@@ -1,10 +1,21 @@
-# D5-01.2 (#657654) - Alert routing. Notification path: Alertmanager UI (http://192.168.56.60:9093) and the
-# alert panel in Grafana. A chat/e-mail receiver is listed in the Production Hardening Roadmap.
+# D5-01.2 (#657654) - Alert routing + email notifications (firing and resolved).
+global:
+  resolve_timeout: 5m
+  smtp_smarthost: "smtp.gmail.com:587"
+  smtp_from: "fahimahmedshahensha@gmail.com"
+  smtp_auth_username: "fahimahmedshahensha@gmail.com"
+  smtp_auth_password_file: "/etc/alertmanager/smtp_password"
+  smtp_require_tls: true
+
 route:
   receiver: team-antares
   group_by: [alertname, env]
   group_wait: 10s
   group_interval: 1m
   repeat_interval: 1h
+
 receivers:
   - name: team-antares
+    email_configs:
+      - to: "sujoy.sadhu@bjitacademy.com, moshrekul.islam@bjitacademy.com"
+        send_resolved: true

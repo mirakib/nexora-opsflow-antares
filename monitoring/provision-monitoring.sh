@@ -36,6 +36,6 @@ sed -e "s|__DEV_HOST__|${DEV_HOST}|g" -e "s|__PROD_HOST__|${PROD_HOST}|g" \
 
 # 4. Start (or update) Prometheus and Grafana
 docker compose -f "$DIR/docker-compose.yml" --project-directory "$DIR" up -d
-docker compose -f "$DIR/docker-compose.yml" --project-directory "$DIR" restart prometheus grafana   # reload targets, rules, dashboards
+docker compose -f "$DIR/docker-compose.yml" --project-directory "$DIR" restart prometheus grafana alertmanager
 docker compose -f "$DIR/docker-compose.yml" --project-directory "$DIR" ps
 echo "Prometheus: http://192.168.56.60:9090   Grafana: http://192.168.56.60:3000 (admin password in monitoring/.env.grafana)"
