@@ -155,6 +155,6 @@ Run by an engineer with Terraform rights (only Sujoy applies). Write the time af
 
 ## Automatic application rollback (#65839)
 
-Jenkins locks each environment during deployment and verification. It verifies the current application, saves the backend ConfigMap and both pod templates, then deploys. A failed rollout or verification triggers restoration in the same build. Look for `AUTOMATIC ROLLBACK VERIFIED` and the restored digests. The attempted release stays failed. A first deployment has no baseline. Database and storage recovery follow their own procedures.
+DEV runs its normal deployment and verification stages. A failure stops the build for investigation. For PROD, Jenkins locks deployment and verification across release builds. It verifies the current application, saves the backend ConfigMap and both pod templates, then deploys. A failed rollout or verification triggers restoration in the same build. Look for `AUTOMATIC ROLLBACK VERIFIED` and the restored digests. The attempted release stays failed. A first deployment has no baseline. Database and storage recovery follow their own procedures.
 
 If recovery fails, inspect the failing command and pod events. For PROD use the earlier-release procedure in section 6 after addressing the cause. Record the build URL, UTC failure and recovery times, both digests and probe evidence on #65839.

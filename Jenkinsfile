@@ -210,14 +210,22 @@ pipeline {
             '''
           }
         }
-        lock(resource: 'opsflow-dev-deploy') {
-          sh '''
-            set -a
-            . ./image-digests.env
-            set +a
-            bash scripts/deploy-with-rollback.sh dev
-          '''
-        }
+        sh '''
+          set -a; . ./image-digests.env; set +a
+          bash k8s/deploy-dev.sh
+        '''
+      }
+    }
+
+    // Task #657082: rollout, readiness, running digest, health endpoint and functional smoke test.
+    // Any failed check exits non-zero and fails the pipeline.
+    stage('Verify DEV') {
+      when { branch 'main' }
+      steps {
+        sh '''
+          set -a; . ./image-digests.env; set +a
+          bash scripts/verify-env.sh opsflow-dev "$DEV_URL" "$BACKEND_IMAGE" "$FRONTEND_IMAGE"
+        '''
       }
     }
 

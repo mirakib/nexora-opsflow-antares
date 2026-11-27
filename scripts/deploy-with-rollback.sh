@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-case "${1:-}" in
-  dev)  ns=opsflow-dev;  url=${DEV_URL:?} ;;
-  prod) ns=opsflow-prod; url=${PROD_URL:?} ;;
-  *) echo "Usage: deploy-with-rollback.sh dev|prod" >&2; exit 2 ;;
-esac
-env_name=$1
+[[ ${1:-} == prod ]] || { echo "Usage: deploy-with-rollback.sh prod" >&2; exit 2; }
+ns=opsflow-prod
+url=${PROD_URL:?}
 : "${BACKEND_IMAGE:?}" "${FRONTEND_IMAGE:?}"
 umask 077
 snap=$(mktemp -d)
@@ -37,7 +34,7 @@ else
 fi
 
 echo "$(stamp) deploying $ns $BACKEND_IMAGE $FRONTEND_IMAGE"
-if bash "k8s/deploy-$env_name.sh" && verify "$BACKEND_IMAGE" "$FRONTEND_IMAGE"; then
+if bash k8s/deploy-prod.sh && verify "$BACKEND_IMAGE" "$FRONTEND_IMAGE"; then
   exit 0
 else
   failed_rc=$?
