@@ -27,6 +27,7 @@ services:
     command: ["--config.file=/etc/alertmanager/alertmanager.yml"]
     volumes:
       - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./.env.alertmanager-smtp:/etc/alertmanager/smtp_password:ro
     ports: ["192.168.56.60:9093:9093"]
     restart: unless-stopped
   grafana:
