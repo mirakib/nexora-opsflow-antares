@@ -210,22 +210,14 @@ pipeline {
             '''
           }
         }
-        sh '''
-          set -a; . ./image-digests.env; set +a
-          bash k8s/deploy-dev.sh
-        '''
-      }
-    }
-
-    // Task #657082: rollout, readiness, running digest, health endpoint and functional smoke test.
-    // Any failed check exits non-zero and fails the pipeline.
-    stage('Verify DEV') {
-      when { branch 'main' }
-      steps {
-        sh '''
-          set -a; . ./image-digests.env; set +a
-          bash scripts/verify-env.sh opsflow-dev "$DEV_URL" "$BACKEND_IMAGE" "$FRONTEND_IMAGE"
-        '''
+        lock(resource: 'opsflow-dev-deploy') {
+          sh '''
+            set -a
+            . ./image-digests.env
+            set +a
+            bash scripts/deploy-with-rollback.sh dev
+          '''
+        }
       }
     }
 
@@ -312,30 +304,19 @@ pipeline {
     }
 
     // #657475: deploy the digest to PROD through the DR-3 tunnel (Moshrekul's k8s/deploy-prod.sh)
-    stage('Deploy PROD') {
-      when { tag pattern: 'v1[.]0[.][0-9]+', comparator: 'REGEXP' }   // release tags v1.0.x only
+    stage('Deploy and verify PROD') {
+      when { tag pattern: 'v1[.]0[.][0-9]+', comparator: 'REGEXP' }
       steps {
-        script {
-          withProd {
-            sh '''
-              set -a; . ./image-digests.env; set +a
-              APP_VERSION="${TAG_NAME#v}" ROLLOUT_TIMEOUT=300s bash k8s/deploy-prod.sh
-            '''
-          }
-        }
-      }
-    }
-
-    // #657478: the same automated checks as DEV, now on PROD
-    stage('Verify PROD') {
-      when { tag pattern: 'v1[.]0[.][0-9]+', comparator: 'REGEXP' }   // release tags v1.0.x only
-      steps {
-        script {
-          withProd {
-            sh '''
-              set -a; . ./image-digests.env; set +a
-              ROLLOUT_TIMEOUT=300s bash scripts/verify-env.sh opsflow-prod "$PROD_URL" "$BACKEND_IMAGE" "$FRONTEND_IMAGE"
-            '''
+        lock(resource: 'opsflow-prod-deploy') {
+          script {
+            withProd {
+              sh '''
+                set -a
+                . ./image-digests.env
+                set +a
+                APP_VERSION="${TAG_NAME#v}" ROLLOUT_TIMEOUT=300s bash scripts/deploy-with-rollback.sh prod
+              '''
+            }
           }
         }
       }

@@ -152,3 +152,9 @@ Run by an engineer with Terraform rights (only Sujoy applies). Write the time af
 | 27 Nov 2026 | §9 Rebuild               | Sujoy Sadhu     | <passed> | <none / list> |
 | 27 Nov 2026 | §7 Restore (test target) | Moshrekul Islam | <passed> | <none / list> |
 | 27 Nov 2026 | §1–§2 Stop/start PROD    | <name>          | <passed> | <…>           |
+
+## Automatic application rollback (#65839)
+
+Jenkins locks each environment during deployment and verification. It verifies the current application, saves the backend ConfigMap and both pod templates, then deploys. A failed rollout or verification triggers restoration in the same build. Look for `AUTOMATIC ROLLBACK VERIFIED` and the restored digests. The attempted release stays failed. A first deployment has no baseline. Database and storage recovery follow their own procedures.
+
+If recovery fails, inspect the failing command and pod events. For PROD use the earlier-release procedure in section 6 after addressing the cause. Record the build URL, UTC failure and recovery times, both digests and probe evidence on #65839.
