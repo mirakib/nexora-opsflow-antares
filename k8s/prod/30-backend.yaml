@@ -33,9 +33,6 @@ spec:
               valueFrom: { secretKeyRef: { name: opsflow-db-app, key: DB_USER } }
             - name: DB_PASSWORD
               valueFrom: { secretKeyRef: { name: opsflow-db-app, key: DB_PASSWORD } }
-            # D5-02.3 (#658154) DELIBERATELY BAD RELEASE for the rollback test - reverted right after the test
-            - name: DB_PORT
-              value: "3307"
           # Readiness: "should this pod get traffic?" - checks MySQL, 503 when the DB is down.
           readinessProbe:
             httpGet: { path: /health/ready, port: http }
