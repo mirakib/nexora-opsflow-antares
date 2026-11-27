@@ -1,0 +1,10 @@
+# D5-01.2 (#657654) - Alert routing. Notification path: Alertmanager UI (http://192.168.56.60:9093) and the
+# alert panel in Grafana. A chat/e-mail receiver is listed in the Production Hardening Roadmap.
+route:
+  receiver: team-antares
+  group_by: [alertname, env]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 1h
+receivers:
+  - name: team-antares
