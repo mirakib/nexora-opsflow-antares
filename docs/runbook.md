@@ -188,7 +188,7 @@ Run by an engineer with Terraform rights (only Sujoy applies). Write the time af
    Delete the temporary file.
 7. Jenkins → Tags → the current release `v1.0.<n>` → **Build Now** (Resolve: `REDEPLOY`) → approve → `VERIFY PASSED`.
 8. §7 `restore opsflow-prod <file from step 1>`, then `verify opsflow-prod '<marker customer>'`.
-9. Checks: 6443 and 3306 closed from the office; alarms on the new instance ID; Prometheus 6 targets UP; OpsFlowDown resolved.
+9. Checks: 6443 and 3306 closed from the office; alarms on the new instance ID; Prometheus 8 targets UP; OpsFlowDown resolved.
 10. Record T0 (apply) … T-end (data verified) = RTO; data written after the backup = RPO.
 
 ## 10. Scale a workload
@@ -198,14 +198,14 @@ Run by an engineer with Terraform rights (only Sujoy applies). Write the time af
 
 ## Tested by (non-author runs)
 
-| Date        | Section                  | Run by          | Result   | Deviations    |
-| ----------- | ------------------------ | --------------- | -------- | ------------- |
-| 27 Nov 2026 | §9 Rebuild               | Sujoy Sadhu     | <passed> | <none / list> |
-| 27 Nov 2026 | §7 Restore (test target) | Moshrekul Islam | <passed> | <none / list> |
-| 27 Nov 2026 | §1–§2 Stop/start PROD    | <name>          | <passed> | <…>           |
+| Date        | Section                  | Run by                        | Result              | Deviations              |
+| ----------- | ------------------------ | ----------------------------- | ------------------- | ----------------------- |
+| 27 Nov 2026 | §9 Rebuild               | Sujoy Sadhu                   | See recovery record | See test deviations     |
+| 27 Nov 2026 | §7 Restore (test target) | Moshrekul Islam               | See recovery record | See test deviations     |
+| 27 Nov 2026 | §1–§2 Stop/start PROD    | Awaiting independent operator | Pending             | Record observed results |
 
-## Automatic application rollback (#65839)
+## Automatic application rollback (#658396)
 
 DEV runs its normal deployment and verification stages. A failure stops the build for investigation. For PROD, Jenkins locks deployment and verification across release builds. It verifies the current application, saves the backend ConfigMap and both pod templates, then deploys. A failed rollout or verification triggers restoration in the same build. Look for `AUTOMATIC ROLLBACK VERIFIED` and the restored digests. The attempted release stays failed. A first deployment has no baseline. Database and storage recovery follow their own procedures.
 
-If recovery fails, inspect the failing command and pod events. For PROD use the earlier-release procedure in section 6 after addressing the cause. Record the build URL, UTC failure and recovery times, both digests and probe evidence on #65839.
+If recovery fails, inspect the failing command and pod events. For PROD use the earlier-release procedure in section 6 after addressing the cause. Record the build URL, UTC failure and recovery times, both digests and probe evidence on #658396.
