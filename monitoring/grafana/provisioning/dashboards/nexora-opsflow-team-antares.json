@@ -1,0 +1,51 @@
+{
+  "uid": "opsflow-team-antares",
+  "title": "Nexora OpsFlow — Team Antares",
+  "tags": [
+    "opsflow",
+    "antares",
+    "dev",
+    "prod"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "refresh": "30s",
+  "time": {
+    "from": "now-3h",
+    "to": "now"
+  },
+  "description": "D5-01.1 (#657653): DEV and PROD side by side from real metrics (Prometheus on the team monitoring VM, DR-4).",
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "type": "datasource",
+        "query": "prometheus",
+        "label": "Data source",
+        "current": {},
+        "hide": 0,
+        "refresh": 1
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {"id":1,"type":"stat","title":"Availability now (health check)","datasource":{"type":"prometheus","uid":"${datasource}"},"gridPos":{"x":0,"y":0,"w":8,"h":4},"targets":[{"refId":"A","datasource":{"type":"prometheus","uid":"${datasource}"},"expr":"probe_success{job=\"opsflow-availability\"}","legendFormat":"{{env}}"}],"fieldConfig":{"defaults":{"mappings":[{"type":"value","options":{"0":{"text":"DOWN","color":"red","index":0},"1":{"text":"UP","color":"green","index":1}}}],"thresholds":{"mode":"absolute","steps":[{"color":"red","value":null},{"color":"green","value":1}]}},"overrides":[]},"options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"colorMode":"background","graphMode":"none","textMode":"value_and_name","orientation":"horizontal"},"description":"1 = /health/ready answered 200 within 5 s (blackbox probe every 15 s). PROD: public entry point; DEV: backend NodePort."},
+    {"id":2,"type":"stat","title":"Scrape targets up","datasource":{"type":"prometheus","uid":"${datasource}"},"gridPos":{"x":8,"y":0,"w":8,"h":4},"targets":[{"refId":"A","datasource":{"type":"prometheus","uid":"${datasource}"},"expr":"sum by (env) (up{team=\"antares\"})","legendFormat":"{{env}}"}],"fieldConfig":{"defaults":{"thresholds":{"mode":"absolute","steps":[{"color":"red","value":null},{"color":"orange","value":1},{"color":"green","value":3}]}},"overrides":[]},"options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"colorMode":"background","graphMode":"none","textMode":"value_and_name","orientation":"horizontal"},"description":"Prometheus targets per environment that answered the last scrape (backend, kube-state-metrics, probe)."},
+    {"id":3,"type":"stat","title":"OpsFlowDown alert","datasource":{"type":"prometheus","uid":"${datasource}"},"gridPos":{"x":16,"y":0,"w":8,"h":4},"targets":[{"refId":"A","datasource":{"type":"prometheus","uid":"${datasource}"},"expr":"count by (env) (ALERTS{alertname=\"OpsFlowDown\",alertstate=\"firing\"}) or on() vector(0)","legendFormat":"{{env}} firing"}],"fieldConfig":{"defaults":{"thresholds":{"mode":"absolute","steps":[{"color":"green","value":null},{"color":"red","value":1}]}},"overrides":[]},"options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false},"colorMode":"background","graphMode":"none","textMode":"value_and_name","orientation":"horizontal"},"description":"Alert rule OpsFlowDown (monitoring/alerts.yml): health check failing for 1 minute. 0 = no alert firing."},
+    {"id":4,"type":"timeseries","title":"Availability over time (1 = up)","datasource":{"type":"prometheus","uid":"${datasource}"},"gridPos":{"x":0,"y":4,"w":12,"h":7},"targets":[{"refId":"A","datasource":{"type":"prometheus","uid":"${datasource}"},"expr":"probe_success{job=\"opsflow-availability\"}","legendFormat":"{{env}}"}],"fieldConfig":{"defaults":{"custom":{"lineWidth":2,"fillOpacity":10,"showPoints":"never","spanNulls":false},"min":0,"max":1},"overrides":[]},"options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":true},"tooltip":{"mode":"multi","sort":"none"}}},
+    {"id":5,"type":"timeseries","title":"Health-check response time","datasource":{"type":"prometheus","uid":"${datasource}"},"gridPos":{"x":12,"y":4,"w":12,"h":7},"targets":[{"refId":"A","datasource":{"type":"prometheus","uid":"${datasource}"},"expr":"probe_duration_seconds{job=\"opsflow-availability\"}","legendFormat":"{{env}}"}],"fieldConfig":{"defaults":{"unit":"s","custom":{"lineWidth":2,"fillOpacity":10,"showPoints":"never","spanNulls":false}},"overrides":[]},"options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":true},"tooltip":{"mode":"multi","sort":"none"}}},
+    {"id":6,"type":"timeseries","title":"API requests per second (one backend pod)","datasource":{"type":"prometheus","uid":"${datasource}"},"gridPos":{"x":0,"y":11,"w":8,"h":8},"targets":[{"refId":"A","datasource":{"type":"prometheus","uid":"${datasource}"},"expr":"sum by (env) (rate(opsflow_http_requests_total[5m]))","legendFormat":"{{env}}"}],"fieldConfig":{"defaults":{"unit":"reqps","custom":{"lineWidth":2,"fillOpacity":10,"showPoints":"never","spanNulls":false}},"overrides":[]},"options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":true},"tooltip":{"mode":"multi","sort":"none"}},"description":"opsflow_http_requests_total from the backend /metrics. The metrics Service uses ClientIP affinity, so one of the two pods is sampled (DR-4)."},
+    {"id":7,"type":"timeseries","title":"API errors per second (HTTP 5xx)","datasource":{"type":"prometheus","uid":"${datasource}"},"gridPos":{"x":8,"y":11,"w":8,"h":8},"targets":[{"refId":"A","datasource":{"type":"prometheus","uid":"${datasource}"},"expr":"sum by (env) (rate(opsflow_http_requests_total{status_code=~\"5..\"}[5m])) or on(env) (0 * sum by (env) (rate(opsflow_http_requests_total[5m])))","legendFormat":"{{env}}"}],"fieldConfig":{"defaults":{"unit":"reqps","custom":{"lineWidth":2,"fillOpacity":10,"showPoints":"never","spanNulls":false}},"overrides":[]},"options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":true},"tooltip":{"mode":"multi","sort":"none"}}},
+    {"id":8,"type":"timeseries","title":"API latency p95","datasource":{"type":"prometheus","uid":"${datasource}"},"gridPos":{"x":16,"y":11,"w":8,"h":8},"targets":[{"refId":"A","datasource":{"type":"prometheus","uid":"${datasource}"},"expr":"histogram_quantile(0.95, sum by (env, le) (rate(opsflow_http_request_duration_seconds_bucket[5m])))","legendFormat":"{{env}}"}],"fieldConfig":{"defaults":{"unit":"s","custom":{"lineWidth":2,"fillOpacity":10,"showPoints":"never","spanNulls":false}},"overrides":[]},"options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":true},"tooltip":{"mode":"multi","sort":"none"}}},
+    {"id":9,"type":"timeseries","title":"Ready replicas per deployment","datasource":{"type":"prometheus","uid":"${datasource}"},"gridPos":{"x":0,"y":19,"w":12,"h":8},"targets":[{"refId":"A","datasource":{"type":"prometheus","uid":"${datasource}"},"expr":"sum by (env, deployment) (kube_deployment_status_replicas_ready{namespace=~\"opsflow-(dev|prod)\"})","legendFormat":"{{env}} {{deployment}}"}],"fieldConfig":{"defaults":{"custom":{"lineWidth":2,"fillOpacity":10,"showPoints":"never","spanNulls":false}},"overrides":[]},"options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":true},"tooltip":{"mode":"multi","sort":"none"}},"description":"kube-state-metrics. Scaling (D5-02.2) and rolling updates (D5-02.1) are visible here."},
+    {"id":10,"type":"timeseries","title":"Container restarts (last hour)","datasource":{"type":"prometheus","uid":"${datasource}"},"gridPos":{"x":12,"y":19,"w":12,"h":8},"targets":[{"refId":"A","datasource":{"type":"prometheus","uid":"${datasource}"},"expr":"sum by (env) (increase(kube_pod_container_status_restarts_total{namespace=~\"opsflow-(dev|prod)\"}[1h]))","legendFormat":"{{env}}"}],"fieldConfig":{"defaults":{"custom":{"lineWidth":2,"fillOpacity":10,"showPoints":"never","spanNulls":false}},"overrides":[]},"options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":true},"tooltip":{"mode":"multi","sort":"none"}},"description":"kube-state-metrics: restarts of OpsFlow containers (self-healing tests, D5-04)."},
+    {"id":11,"type":"timeseries","title":"Orders created per hour","datasource":{"type":"prometheus","uid":"${datasource}"},"gridPos":{"x":0,"y":27,"w":8,"h":8},"targets":[{"refId":"A","datasource":{"type":"prometheus","uid":"${datasource}"},"expr":"sum by (env) (increase(opsflow_orders_created_total[1h]))","legendFormat":"{{env}}"}],"fieldConfig":{"defaults":{"custom":{"lineWidth":2,"fillOpacity":10,"showPoints":"never","spanNulls":false}},"overrides":[]},"options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":true},"tooltip":{"mode":"multi","sort":"none"}}},
+    {"id":12,"type":"timeseries","title":"Backend memory (resident)","datasource":{"type":"prometheus","uid":"${datasource}"},"gridPos":{"x":8,"y":27,"w":8,"h":8},"targets":[{"refId":"A","datasource":{"type":"prometheus","uid":"${datasource}"},"expr":"sum by (env) (opsflow_process_resident_memory_bytes)","legendFormat":"{{env}}"}],"fieldConfig":{"defaults":{"unit":"bytes","custom":{"lineWidth":2,"fillOpacity":10,"showPoints":"never","spanNulls":false}},"overrides":[]},"options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":true},"tooltip":{"mode":"multi","sort":"none"}}},
+    {"id":13,"type":"timeseries","title":"Backend CPU","datasource":{"type":"prometheus","uid":"${datasource}"},"gridPos":{"x":16,"y":27,"w":8,"h":8},"targets":[{"refId":"A","datasource":{"type":"prometheus","uid":"${datasource}"},"expr":"sum by (env) (rate(opsflow_process_cpu_seconds_total[5m]))","legendFormat":"{{env}}"}],"fieldConfig":{"defaults":{"unit":"short","custom":{"lineWidth":2,"fillOpacity":10,"showPoints":"never","spanNulls":false}},"overrides":[]},"options":{"legend":{"displayMode":"list","placement":"bottom","showLegend":true},"tooltip":{"mode":"multi","sort":"none"}},"description":"CPU cores used by the sampled backend pod."}
+  ]
+}

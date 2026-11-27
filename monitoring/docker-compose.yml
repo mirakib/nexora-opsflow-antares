@@ -1,4 +1,5 @@
 # D4-04 (#657511) - Team monitoring platform as code, outside PROD (Handbook 3.5, DR-4).
+# D5-01 (#657653, #657654) - Grafana dashboard, blackbox availability probe, alert rule and Alertmanager.
 # Ports bound to the host-only address only: reachable from this workstation, not from the office network.
 services:
   prometheus:
@@ -8,8 +9,25 @@ services:
       - --storage.tsdb.retention.time=7d
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
       - prom-data:/prometheus
     ports: ["192.168.56.60:9090:9090"]
+    depends_on: [blackbox, alertmanager]
+    restart: unless-stopped
+  # Probes the OpsFlow health endpoint from outside, like a user (availability, D5-01.2)
+  blackbox:
+    image: prom/blackbox-exporter:v0.29.1
+    command: ["--config.file=/etc/blackbox/blackbox.yml"]
+    volumes:
+      - ./blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    restart: unless-stopped # no published port: only Prometheus (same Compose network) uses it
+  # Receives the alerts from Prometheus; shows firing/resolved at http://192.168.56.60:9093
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml"]
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports: ["192.168.56.60:9093:9093"]
     restart: unless-stopped
   grafana:
     image: grafana/grafana:13.3.2
