@@ -40,6 +40,22 @@ data "aws_iam_policy_document" "prod_instance" {
     actions   = ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"]
     resources = ["${aws_cloudwatch_log_group.backend.arn}:*"]
   }
+  # D5-03.2 (#657656) - MySQL backup CronJob (upload) and restore Job (download), DR-5
+  statement {
+    sid       = "ListBackupFolder"
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.backup.arn]
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values   = ["mysql/*"]
+    }
+  }
+  statement {
+    sid       = "ReadWriteBackupObjects"
+    actions   = ["s3:PutObject", "s3:GetObject"]
+    resources = ["${aws_s3_bucket.backup.arn}/mysql/*"]
+  }
 }
 
 resource "aws_iam_role_policy" "prod_instance" {
