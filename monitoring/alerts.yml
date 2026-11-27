@@ -1,0 +1,21 @@
+# D5-01.2 (#657654) - Availability alert (Handbook 3.5): fires when OpsFlow is down, resolves when it recovers.
+groups:
+  - name: opsflow-availability
+    rules:
+      - alert: OpsFlowDown
+        expr: probe_success{job="opsflow-availability"} == 0
+        for: 1m # 4 failed probes in a row (every 15 s): no alert for a single slow request
+        labels:
+          severity: critical
+          team: antares
+        annotations:
+          summary: "OpsFlow {{ $labels.env }} is down"
+          description: "Health check {{ $labels.instance }} has failed for more than 1 minute."
+      - alert: AvailabilityProbeMissing
+        expr: up{job="opsflow-availability"} == 0
+        for: 2m # the blackbox exporter itself is not answering: we would be blind
+        labels:
+          severity: warning
+          team: antares
+        annotations:
+          summary: "Availability probe for {{ $labels.env }} is not running"
