@@ -35,8 +35,9 @@ to the workstation. The instructor recommended a separate VM for monitoring.
 - **Targets** (scrape every 30 s, labels `team=antares`, `env=dev|prod`):
   | Job | DEV | PROD |
   |---|---|---|
-  | `opsflow-backend` (`/metrics`) | `<Sujoy LAN IP>:30091` | `23.20.55.236:30091` |
-  | `kube-state-metrics` | `<Sujoy LAN IP>:30092` | `23.20.55.236:30092` |
+  | `opsflow-backend` (`/metrics`) | `DEV_HOST:30091` | `23.20.55.236:30091` |
+  | `kube-state-metrics` | `DEV_HOST:30092` | `23.20.55.236:30092` |
+- `DEV_HOST` is the office-LAN address of the DEV workstation, set in `monitoring/.env` (DHCP, so it is not fixed here).
 - **DEV path:** the DEV VM is host-only on Sujoy's workstation. Vagrant forwards only 30091/30092 to the
   workstation's office-LAN address; a Windows Firewall rule allows only the monitoring workstation's IP.
 - **PROD path:** NodePorts 30091/30092; the security group allows them only from 119.148.18.62/32

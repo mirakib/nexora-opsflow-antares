@@ -11,7 +11,7 @@ office public IP). Never paste keys or passwords into chat, Redmine or this file
 | Monitoring VM (Fahim's PC) | `cd <repo>\monitoring; vagrant up` — Prometheus http://192.168.56.60:9090, Grafana http://192.168.56.60:3000 |
 | PROD | `ssh -i <your own key> ubuntu@23.20.55.236` — OpsFlow http://23.20.55.236:30080 |
 | AWS CLI | your own IAM user, profile `nexora`: `$env:AWS_PROFILE="nexora"` |
-| Terraform state | Sujoy's workstation only (`terraform\terraform.tfstate` + private backups). Only Sujoy runs `terraform apply` |
+| Terraform state | S3 bucket `nexora-antares-tfstate-a0cd33`, key `prod/terraform.tfstate` (versioned, encrypted, locked with `use_lockfile`). Only Sujoy runs `terraform apply` (AP #657788) |
 | PROD instance ID | `aws ec2 describe-instances --filters Name=tag:Name,Values=nexora-antares-prod-k3s Name=instance-state-name,Values=pending,running,stopping,stopped --query "Reservations[].Instances[].InstanceId" --output text` |
 
 ## 1. Stop PROD (evenings if the team agrees; weekend after the freeze)
