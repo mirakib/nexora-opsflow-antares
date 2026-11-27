@@ -11,5 +11,7 @@ bash scripts/create-dev-secrets.sh opsflow-prod
 kubectl apply -f k8s/prod-bootstrap/20-mysql-backup.yaml
 kubectl apply -f monitoring/kube-state-metrics/
 kubectl -n kube-system rollout status deploy/kube-state-metrics --timeout=600s
+kubectl apply -f monitoring/node-exporter/
+kubectl -n kube-system rollout status daemonset/node-exporter --timeout=600s
 kubectl -n opsflow-prod get serviceaccount,role,rolebinding,secret,cronjob
 echo "PROD BOOTSTRAP DONE $(date -u +%FT%TZ)"

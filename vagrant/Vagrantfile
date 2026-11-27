@@ -22,6 +22,7 @@ Vagrant.configure("2") do |config|
   # team monitoring VM on another workstation. Windows Firewall allows only that workstation (see DR-4).
   config.vm.network "forwarded_port", guest: 30091, host: 30091, host_ip: "0.0.0.0", id: "opsflow-backend-metrics"
   config.vm.network "forwarded_port", guest: 30092, host: 30092, host_ip: "0.0.0.0", id: "kube-state-metrics"
+  config.vm.network "forwarded_port", guest: 30093, host: 30093, host_ip: "0.0.0.0", id: "node-exporter"
 
   # VirtualBox Provider Sizing (Section 3.2: 4 vCPU, 8 GB RAM)
   config.vm.provider "virtualbox" do |vb|

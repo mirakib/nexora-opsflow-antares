@@ -26,6 +26,13 @@ scrape_configs:
         labels: { team: antares, env: dev }
       - targets: ["__PROD_HOST__:30092"]
         labels: { team: antares, env: prod }
+  - job_name: node-exporter              # Host CPU, RAM, disk, and network metrics
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["__DEV_HOST__:30093"]
+        labels: { team: antares, env: dev }
+      - targets: ["__PROD_HOST__:30093"]
+        labels: { team: antares, env: prod }
   # Availability = the health endpoint answers 200 (backend + database). PROD is probed at the public entry
   # point (frontend nginx -> backend -> MySQL). DEV's entry point is host-only on Sujoy's PC, so DEV is probed
   # on the backend NodePort that is already forwarded to this workstation (DR-4).
